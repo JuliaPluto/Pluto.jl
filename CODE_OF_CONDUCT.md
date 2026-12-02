@@ -48,9 +48,10 @@ Specifically, we require:
   attempt to hide AI usage.
 * If a large part of a code contribution is AI generated, this needs to be clear.
 
-Please solve problems you personally have. We want to know about your situation,
-not just tick a box on someone else's wall.
-
+Any PR for a problem you personally have is welcome. We want to know about your
+situation, and genuinely help.
+AI generated contributions for issues that you haven't faced at all are discouraged,
+but, in any case, please raise the discussion with us first.
 ## Enforcement Responsibilities
 
 Community leaders are responsible for clarifying and enforcing our standards of
