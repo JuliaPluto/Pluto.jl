@@ -17,8 +17,7 @@ pluto-editor.disable_ui footer,
 pluto-editor.disable_ui pluto-runarea,
 pluto-editor.disable_ui jlerror .doclink,
 pluto-editor.disable_ui .dont-panic,
-pluto-editor.disable_ui #helpbox-wrapper,
-pluto-editor.disable_ui .fix-with-ai {
+pluto-editor.disable_ui #helpbox-wrapper {
     display: none !important;
 }
 
@@ -39,8 +38,7 @@ pluto-editor.disable_ui .fix-with-ai {
     pluto-editor pluto-runarea,
     pluto-editor jlerror .doclink,
     pluto-editor .dont-panic,
-    pluto-editor #helpbox-wrapper,
-    pluto-editor .fix-with-ai {
+    pluto-editor #helpbox-wrapper {
         display: none !important;
     }
 }

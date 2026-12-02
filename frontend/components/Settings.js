@@ -1,4 +1,4 @@
-import { html, useContext, useEffect, useMemo, useRef, useState } from "../imports/Preact.js"
+import { html, useEffect, useMemo, useRef, useState } from "../imports/Preact.js"
 import _ from "../imports/lodash-es.js"
 
 //@ts-ignore
@@ -6,7 +6,6 @@ import { useDialog } from "../common/useDialog.js"
 import { useEventListener } from "../common/useEventListener.js"
 import { t, th } from "../common/lang.js"
 import { LanguagePicker } from "./LanguagePicker.js"
-import { PlutoActionsContext } from "../common/PlutoContext.js"
 import { and, ctrl_or_cmd_name } from "../common/KeyboardShortcuts.js"
 
 export const Settings = ({}) => useMemo(() => html`<${_Settings} />`, [])
@@ -22,8 +21,6 @@ const _Settings = ({}) => {
         },
         [open]
     )
-
-    const pluto_actions = useContext(PlutoActionsContext)
 
     const [require_reload, set_require_reload] = useState(false)
 
@@ -73,8 +70,6 @@ const _Settings = ({}) => {
             placeholder=${placeholder}
         />`
 
-    const ai_disabled_from_backend = pluto_actions.get_session_options?.()?.server?.enable_ai_editor_features === false
-
     const settings_ui = [
         {
             title: th("t_settings_lang_title"),
@@ -105,19 +100,6 @@ const _Settings = ({}) => {
                 style="width: 11ch;"
             />`,
         },
-        ...(ai_disabled_from_backend
-            ? []
-            : [
-                  {
-                      title: th("t_settings_ai_features_title"),
-                      description: th("t_settings_ai_features_description", {
-                          learn_more: html`<a href="https://plutojl.org/en/docs/ai-editor-features/" target="_blank"
-                              >${t("t_settings_ai_features_learn_more")}</a
-                          >`,
-                      }),
-                      component: make_checkbox("AI_EDITOR_FEATURES"),
-                  },
-              ]),
         {
             title: th("t_settings_dark_mode_title"),
             description: th("t_settings_dark_mode_description"),
@@ -219,7 +201,6 @@ const _Settings = ({}) => {
 
 export const DEFAULT_SETTINGS = {
     // note: language is not stored here.
-    AI_EDITOR_FEATURES: true,
     MOTIVATIONAL_STICKERS: true,
     ALWAYS_NOTIFY_LONG_BUSY: false,
     CONFIRM_LONG_RUNTIMES_SECONDS: 120,
