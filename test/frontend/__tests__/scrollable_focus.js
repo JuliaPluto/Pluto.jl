@@ -120,22 +120,68 @@ describe("scrollable_focus", () => {
         await expect_tabindex("#sf-font-box", "0")
     })
 
-    // Counts layout reads on the cells of the large table, to catch a return to full scans.
+    // Each of these reveals a table with far more elements than are checked in one go.
+    const expect_reveal = async (/** @type {string} */ last, /** @type {() => Promise<any>} */ show, /** @type {() => Promise<any>} */ hide) => {
+        await expect_tabindex(last, null)
+        await show()
+        await expect_tabindex(last, "0")
+        await hide()
+        await expect_tabindex(last, null)
+    }
+
+    it("reaches the end of a large revealed element while the output keeps its size", async () => {
+        const before = await output_size("#sf-reveal-fixed")
+        await expect_reveal(
+            "#sf-fixed-last",
+            () => set_attribute("#sf-reveal-fixed", "style", ""),
+            () => set_attribute("#sf-reveal-fixed", "style", "display: none")
+        )
+        expect(await output_size("#sf-reveal-fixed")).toEqual(before)
+    })
+
+    it("reaches the end of a large revealed element that makes the output grow", async () => {
+        await expect_reveal(
+            "#sf-grow-last",
+            () => set_attribute("#sf-reveal-grow", "style", ""),
+            () => set_attribute("#sf-reveal-grow", "style", "display: none")
+        )
+    })
+
+    it("finds what a change reveals elsewhere in the output, if the output grows", async () => {
+        await expect_reveal(
+            "#sf-sibling-last",
+            () => set_attribute("#sf-reveal-sibling", "class", "sf-open"),
+            () => set_attribute("#sf-reveal-sibling", "class", null)
+        )
+    })
+
+    // Counts layout reads on the cells of the large table: in total, and the most in one task.
     const count_large_table_reads = () =>
         page.evaluate(() => {
             const installed = window["sf_reads"] != null
-            window["sf_reads"] = 0
+            window["sf_reads"] = { total: 0, task: 0, most_in_one_task: 0 }
             if (installed) return
             const descriptor = Object.getOwnPropertyDescriptor(Element.prototype, "scrollWidth")
             Object.defineProperty(Element.prototype, "scrollWidth", {
                 ...descriptor,
                 get() {
-                    if (this.closest("#sf-large") != null) window["sf_reads"]++
+                    if (this.closest("#sf-large") != null) {
+                        const reads = window["sf_reads"]
+                        if (reads.task === 0) setTimeout(() => (reads.task = 0))
+                        reads.total++
+                        reads.most_in_one_task = Math.max(reads.most_in_one_task, ++reads.task)
+                    }
                     return descriptor.get.call(this)
                 },
             })
         })
-    const large_table_reads = () => page.evaluate(() => window["sf_reads"])
+    const large_table_reads = () => page.evaluate(() => window["sf_reads"].total)
+    const most_reads_in_one_task = () => page.evaluate(() => window["sf_reads"].most_in_one_task)
+    // Long enough to check the whole large table in pieces.
+    const settle_large = () => new Promise((resolve) => setTimeout(resolve, 1500))
+    // A full scan reads each of the 5000 cells and the 5000 elements in them.
+    const FULL_SCAN = 10000
+    const ONE_PIECE = 1100
 
     it("does not scan a large table when one cell changes", async () => {
         await count_large_table_reads()
@@ -152,15 +198,16 @@ describe("scrollable_focus", () => {
         expect(await large_table_reads()).toBeLessThan(20)
     })
 
-    it("does not scan a large table when a style change makes the output taller", async () => {
+    it("checks a large table in pieces when a style change makes the output taller", async () => {
         await count_large_table_reads()
         const cell = "#sf-large tr:nth-child(600) td:nth-child(3)"
         const before = await output_size("#sf-large")
 
         await page.$eval(`${cell} div`, (el) => /** @type {HTMLElement} */ (el.style.height = "200px"))
-        await settle()
+        await settle_large()
         expect((await output_size("#sf-large"))[1]).toBeGreaterThan(before[1])
-        expect(await large_table_reads()).toBeLessThan(10)
+        expect(await large_table_reads()).toBeGreaterThanOrEqual(FULL_SCAN)
+        expect(await most_reads_in_one_task()).toBeLessThan(ONE_PIECE)
     })
 
     it("scans again when the output gets a different width", async () => {
@@ -170,14 +217,35 @@ describe("scrollable_focus", () => {
         expect(await large_table_reads()).toBeGreaterThan(5000)
     })
 
-    it("does a bounded amount of work when the whole large table changes", async () => {
+    it("checks the whole large table in pieces when the table changes", async () => {
         await count_large_table_reads()
         await set_attribute("#sf-large", "class", "pluto-table sf-changed")
-        await settle()
+        await settle_large()
+        expect(await large_table_reads()).toBeGreaterThanOrEqual(FULL_SCAN)
+        // Once, not over and over.
+        expect(await large_table_reads()).toBeLessThan(FULL_SCAN + 100)
+        expect(await most_reads_in_one_task()).toBeLessThan(ONE_PIECE)
+    })
+
+    it("gets to the end of a large table that keeps changing", async () => {
+        await page.addStyleTag({ content: ".sf-widen-last tr:last-child td:last-child div { width: 1000px !important; }" })
+        await count_large_table_reads()
+        const last = "#sf-large tr:last-child td:last-child"
+        await set_attribute("#sf-large", "class", "pluto-table sf-widen-last")
+        // Change the table again and again, faster than it can be checked.
+        await page.evaluate(() => {
+            let i = 0
+            window["sf_churn"] = setInterval(() => document.querySelector("#sf-large").classList.toggle("sf-noise", i++ % 2 === 0), 50)
+        })
+        await expect_tabindex(last, "0")
+        await page.evaluate(() => clearInterval(window["sf_churn"]))
+        expect(await most_reads_in_one_task()).toBeLessThan(ONE_PIECE)
+        await set_attribute("#sf-large", "class", "pluto-table")
+        await expect_tabindex(last, null)
+        await settle_large()
         const reads = await large_table_reads()
-        expect(reads).toBeGreaterThan(0)
-        // A full scan would read each of the 5000 cells and the 5000 elements in them.
-        expect(reads).toBeLessThan(1100)
+        await settle()
+        expect(await large_table_reads()).toBe(reads)
     })
 
     it("does not react to its own attribute changes", async () => {

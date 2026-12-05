@@ -67,6 +67,30 @@ HTML("""
 </div>
 """)
 
+# ╔═╡ 5c701100-0000-4000-8000-000000000008
+# Tables of more than 3000 elements, hidden at first, in which only the very last cell is wide.
+hidden_table(name) =
+    "<table class='pluto-table'><tbody>" *
+    "<tr><td><div style='width: 40px'>narrow</div></td></tr>"^1000 *
+    "<tr><td id='sf-$name-last'><div style='width: 3000px; height: 20px'>wide</div></td></tr></tbody></table>"
+
+# ╔═╡ 5c701100-0000-4000-8000-000000000009
+HTML("""
+<div style="height: 40px; overflow: hidden">
+    <div id="sf-reveal-fixed" style="display: none">$(hidden_table("fixed"))</div>
+</div>
+""")
+
+# ╔═╡ 5c701100-0000-4000-8000-000000000010
+HTML("""<div id="sf-reveal-grow" style="display: none">$(hidden_table("grow"))</div>""")
+
+# ╔═╡ 5c701100-0000-4000-8000-000000000011
+HTML("""
+<style>.sf-open + div { display: block !important; }</style>
+<span id="sf-reveal-sibling">toggle</span>
+<div style="display: none">$(hidden_table("sibling"))</div>
+""")
+
 # ╔═╡ Cell order:
 # ╠═5c701100-0000-4000-8000-000000000001
 # ╠═5c701100-0000-4000-8000-000000000002
@@ -75,3 +99,7 @@ HTML("""
 # ╠═5c701100-0000-4000-8000-000000000005
 # ╠═5c701100-0000-4000-8000-000000000006
 # ╠═5c701100-0000-4000-8000-000000000007
+# ╠═5c701100-0000-4000-8000-000000000008
+# ╠═5c701100-0000-4000-8000-000000000009
+# ╠═5c701100-0000-4000-8000-000000000010
+# ╠═5c701100-0000-4000-8000-000000000011
