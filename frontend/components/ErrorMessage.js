@@ -6,7 +6,6 @@ import { PkgTerminalView } from "./PkgTerminalView.js"
 import _ from "../imports/lodash-es.js"
 import { open_bottom_right_panel } from "./BottomRightPanel.js"
 import { ansi_to_html } from "../imports/AnsiUp.js"
-import { FixWithAIButton } from "./FixWithAIButton.js"
 import { localized_list_htl, t, th } from "../common/lang.js"
 import { get_settings } from "./Settings.js"
 
@@ -264,7 +263,6 @@ export const ParseError = ({ cell_id, diagnostics, last_run_timestamp }) => {
         <jlerror class="syntax-error">
             <header>
                 <p>Syntax error</p>
-                <${FixWithAIButton} cell_id=${cell_id} diagnostics=${diagnostics} last_run_timestamp=${last_run_timestamp} />
             </header>
             <section>
                 <div class="stacktrace-header">
