@@ -41,7 +41,7 @@ export const PlutoLandUpload = ({ notebook_id, blocked }) => {
     )
 
     const [upload_flow_state, set_upload_flow_state] = useState("waiting")
-    const [plutoland_data, set_plutoland_data] = useState(/** @type Record<string, unknown> */ ({}))
+    const [plutoland_data, set_plutoland_data] = useState(/** @type {{id: string, creation_secret: string} | null} */ (null))
 
     const [upload_progress, set_upload_progress] = useState(0)
     const [error_message, set_error_message] = useState("")
@@ -76,7 +76,10 @@ export const PlutoLandUpload = ({ notebook_id, blocked }) => {
 
             if (response.status === 200) {
                 const data = JSON.parse(response.response)
-                set_plutoland_data(data)
+                if (typeof data?.id !== "string" || !/^[a-zA-Z0-9_-]{1,100}$/.test(data.id) || typeof data.creation_secret !== "string" || !data.creation_secret) {
+                    throw new Error("Invalid upload response")
+                }
+                set_plutoland_data({ id: data.id, creation_secret: data.creation_secret })
                 set_upload_flow_state("success")
             } else {
                 throw new Error("Upload failed")
@@ -142,7 +145,7 @@ export const PlutoLandUpload = ({ notebook_id, blocked }) => {
                             <p>${th("t_plutoland_upload_uploading")}</p>
                             ${prog}
                         </div>`
-                      : upload_flow_state === "success"
+                      : upload_flow_state === "success" && plutoland_data
                         ? html` <div class="ple-plutoland-phase">
                               <p>${th(is_recording ? "t_plutoland_upload_success_recording" : "t_plutoland_upload_success")}</p>
                               <div class="ple-plutoland-url-container">
@@ -160,12 +163,12 @@ export const PlutoLandUpload = ({ notebook_id, blocked }) => {
                                               signal: request_signal(),
                                               method: "DELETE",
                                               headers: {
-                                                  "X-Creation-Secret": String(plutoland_data.creation_secret),
+                                                  "X-Creation-Secret": plutoland_data.creation_secret,
                                               },
                                           }).catch(() => null)
                                           if (!response?.ok) return set_error_message("Pluto could not confirm deletion. Check your connection and try again.")
                                           set_upload_flow_state("waiting")
-                                          set_plutoland_data({})
+                                          set_plutoland_data(null)
                                       }}
                                   >
                                       ${InlineIonicon("trash-bin-outline", { inlineMargin: true })}

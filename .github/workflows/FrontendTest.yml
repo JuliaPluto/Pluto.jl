@@ -25,6 +25,15 @@ jobs:
             # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
             - uses: actions/checkout@v7
 
+            - uses: actions/setup-node@v6
+              with:
+                  node-version: "22.x"
+
+            - name: Bundle local browser assets before Pluto is precompiled
+              if: hashFiles('frontend-dist/index.html') == ''
+              working-directory: frontend-bundler
+              run: npm ci && npm run build
+
             # Makes thes `julia` command available
             - uses: julia-actions/setup-julia@v3
               with:
@@ -35,10 +44,6 @@ jobs:
             - name: Install Pluto.jl packages
               run: |
                   julia --project=$GITHUB_WORKSPACE -e "using Pkg; Pkg.instantiate()"
-
-            - uses: actions/setup-node@v6
-              with:
-                  node-version: "22.x"
 
             - name: Install dependencies
               working-directory: ./test/frontend
@@ -53,13 +58,17 @@ jobs:
                   options = Pluto.Configuration.from_flat_kwargs(; 
                     port=parse(Int, ENV["PLUTO_PORT"]), 
                     require_secret_for_access=false,
+                    launch_browser=false,
+                    external_telemetry=true,
                   )
                   🍭 = Pluto.ServerSession(; options)
                   server = Pluto.run!(🍭)
 
-                  run(`npm run test`)
-                  
-                  close(server)'
+                  try
+                    run(`npm run test`)
+                  finally
+                    close(server)
+                  end'
 
               env:
                   PLUTO_PORT: 1235

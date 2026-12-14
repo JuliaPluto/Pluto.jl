@@ -55,6 +55,21 @@ jobs:
               with:
                   repository: ${{ matrix.package.user }}/${{ matrix.package.repo }}
                   path: downstream
+            - name: Install pinned dependencies for local-only slider notebooks
+              if: matrix.package.repo == 'PlutoSliderServer.jl'
+              shell: julia --project=. {0}
+              run: |
+                  using Pkg, Pluto
+                  for path in readdir("downstream/test/notebooks"; join=true)
+                      endswith(path, ".jl") && isfile(path) || continue
+                      occursin("PLUTO_MANIFEST_TOML_CONTENTS", read(path, String)) || continue
+                      mktempdir() do dir
+                          Pluto.PkgUtils.write_nb_to_dir(path, dir)
+                          Pkg.activate(dir) do
+                              Pkg.instantiate(; allow_autoprecomp=false)
+                          end
+                      end
+                  end
             - name: Load this and run the downstream tests
               shell: julia --project=downstream {0}
               run: |

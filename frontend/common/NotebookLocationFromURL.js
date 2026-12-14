@@ -31,6 +31,7 @@ export const guess_notebook_location = async (path_or_url) => {
             console.log("Gist URL detected")
             const parts = u.pathname.substring(1).split("/")
             const gist_id = parts[1] ?? parts[0]
+            if (!gist_id || !/^[a-fA-F0-9]{1,64}$/.test(gist_id)) throw new Error("Invalid Gist ID")
             const response = await fetch(`./network/gist?id=${encodeURIComponent(gist_id)}`, { signal: request_signal() })
             if (!response.ok) throw new Error("Gist unavailable")
             const gist = await response.json()

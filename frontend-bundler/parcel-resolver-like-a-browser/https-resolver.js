@@ -7,7 +7,7 @@ let crypto = require("crypto")
 
 let DONT_INCLUDE = { isExcluded: true }
 
-const fileExists = async (path) => !!(await fs.stat(path).catch((e) => false))
+const hasContent = async (path) => (await fs.stat(path).catch(() => null))?.size > 0
 
 async function keep_trying(fn, max_tries = 10) {
     try {
@@ -25,7 +25,6 @@ module.exports = new Resolver({
     async resolve({ specifier, dependency, options }) {
         let my_temp_cave = path.join(options.cacheDir, ".net")
 
-        await new Promise((resolve) => setTimeout(resolve, 10000))
         if (dependency.specifierType === "commonjs") {
             if (specifier === "process") {
                 return { filePath: "/dev/null.js", code: "" }
@@ -77,7 +76,7 @@ module.exports = new Resolver({
             let fullpath = path.join(my_temp_cave, url_to_path)
             let folder = path.dirname(fullpath)
 
-            if (!(await fileExists(fullpath))) {
+            if (!(await hasContent(fullpath))) {
                 await keep_trying(async () => {
                     let response = await fetch(specifier)
                     if (response.status !== 200) {
@@ -94,11 +93,14 @@ module.exports = new Resolver({
                     }
 
                     await mkdirp(folder)
-                    const write_result = await fs.writeFile(fullpath, Buffer.from(buffer))
-
-                    // Verify that the file was written correctly:
-                    if (write_result !== undefined || (await fs.readFile(fullpath)).length !== response_length) {
-                        throw new Error(`Failed to write file ${fullpath}`)
+                    // Several Parcel workers can resolve the same URL. Publish only a complete file.
+                    const temporary = fullpath + "." + crypto.randomUUID()
+                    try {
+                        await fs.writeFile(temporary, Buffer.from(buffer))
+                        if ((await fs.stat(temporary)).size !== response_length) throw new Error(`Failed to write file ${fullpath}`)
+                        await fs.rename(temporary, fullpath)
+                    } finally {
+                        await fs.rm(temporary, { force: true })
                     }
                 })
             }

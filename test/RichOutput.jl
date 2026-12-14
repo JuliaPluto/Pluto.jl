@@ -17,7 +17,7 @@ end
 
 @testset "Rich output" begin
 
-    🍭 = ServerSession()
+    🍭 = online_session()
     🍭.options.evaluation.workspace_use_distributed = false
     
     @testset "Tree viewer" begin

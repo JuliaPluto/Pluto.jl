@@ -5,11 +5,13 @@ const NETWORK_DOCS_URL = "https://plutojl.org/en/docs/launch-pluto/#external-tel
 
 struct ExternalAccessDisabled <: Exception
     feature::String
+    opt_in::String
 end
+ExternalAccessDisabled(feature) = ExternalAccessDisabled(feature, "Pluto.run(external_telemetry=true)")
 
 function Base.showerror(io::IO, e::ExternalAccessDisabled)
     print(io, e.feature, " is unavailable because external_telemetry=false. ",
-        "To allow external requests for this session, restart with Pluto.run(external_telemetry=true). ",
+        "To allow external requests, use ", e.opt_in, ". ",
         "See ", NETWORK_DOCS_URL)
 end
 

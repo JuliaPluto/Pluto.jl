@@ -225,6 +225,7 @@ import URIs, JSON
             @test occursin(Pluto.NETWORK_DOCS_URL, guide)
             denied = HTTP.get(root * "open?url=https%3A%2F%2Fexternal.invalid%2Ftest.jl&secret=$(session.secret)"; status_exception=false)
             @test denied.status == 403
+            @test isempty(session.notebooks)
             body = String(denied.body)
             @test occursin("external_telemetry=false", body)
             @test occursin("./network-access", body)

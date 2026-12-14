@@ -101,10 +101,6 @@ function sync_nbpkg_core(
         
         removed = setdiff(old_packages, new_packages)
         added = setdiff(new_packages, old_packages)
-        if isempty(old_packages) && isempty(new_packages)
-            # There is nothing to install or resolve, even with network access.
-            notebook.nbpkg_ctx_instantiated = true
-        end
         # Existing manifests, standard libraries and registry metadata work
         # from disk. Pkg.offline() is process-wide and can still fetch artifacts.
         notebook.nbpkg_install_blocked = with_package_network(() -> false, precompile_session; on_deny=() -> true)

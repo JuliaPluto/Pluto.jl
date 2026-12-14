@@ -21,6 +21,9 @@ import Malt.Distributed
 
 
 
+# Only tests that exercise package installation need an online session.
+online_session() = Pluto.ServerSession(; options=Pluto.Configuration.from_flat_kwargs(; external_telemetry=true))
+
 function insert_cell!(notebook, cell)
     notebook.cells_dict[cell.cell_id] = cell
     push!(notebook.cell_order, cell.cell_id)
@@ -175,7 +178,7 @@ function cleanup(session, notebook)
     
     write(path, Pluto.generate_html(notebook))
     
-    WorkspaceManager.unmake_workspace((session, notebook))
+    Pluto.WorkspaceManager.unmake_workspace((session, notebook))
 end
 
 

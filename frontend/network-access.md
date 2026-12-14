@@ -23,6 +23,8 @@ Open the new browser link printed by Pluto and reopen your notebook. Run the aff
 - **Sharing.** Sending feedback and uploading to or deleting from pluto.land require external access. Local exports remain available.
 - **Background requests.** Pluto skips release checks and sends no usage counters.
 
+To update a notebook's packages from a Julia script, call `Pluto.update_notebook_environment(path; external_telemetry=true)`. This permission applies to that call only. The script does not inherit a running server's settings.
+
 If external access is already enabled and a service fails, check your connection and the URL or try again later. Changing this setting cannot restore an unavailable service.
 
 This option governs Pluto's own traffic. Julia code in cells, third-party packages, browser extensions and separate processes can still use the network. The editor also restricts direct browser requests, so widgets that load remote resources may need local assets even after you opt in.

@@ -291,7 +291,14 @@ export const runAllChanged = async (page) => {
  */
 export const writeSingleLineInPlutoInput = async (page, plutoInputSelector, text) => {
     await page.waitForSelector(`${plutoInputSelector} .cm-editor:not(.cm-ssr-fake)`)
-    await page.type(`${plutoInputSelector} .cm-content`, text)
+    const selector = `${plutoInputSelector} .cm-content`
+    if (plutoInputSelector === "pluto-filepicker") {
+        // Insert the whole path before asynchronous path completions can move the cursor.
+        await page.focus(selector)
+        await page.keyboard.sendCharacter(text)
+    } else {
+        await page.type(selector, text)
+    }
     // Wait for CodeMirror to process the input and display the text
     return await page.waitForFunction(
         (plutoInputSelector, text) => {

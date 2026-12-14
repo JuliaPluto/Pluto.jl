@@ -123,11 +123,13 @@ without_pluto_version(s) = replace(s, r"# v.*" => "")
     # TODO: too lazy to get a notebook with updatable package so just running the function and checking for errors
     @testset "update_notebook_environment" begin
         file = Pluto.PkgUtils.testnb()
-        before = without_pluto_version(read(file, String))
+        before = read(file)
         @assert :update_notebook_environment in names(Pluto)
         
         ###
-        Pluto.update_notebook_environment(file)
+        @test_throws r"external_telemetry=false.*update_notebook_environment\(path; external_telemetry=true\)" Pluto.update_notebook_environment(file)
+        @test read(file) == before
+        Pluto.update_notebook_environment(file; external_telemetry=true)
         
         
         # whatever
