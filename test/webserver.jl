@@ -202,7 +202,7 @@ end
 
 @testset "Exports" begin
     port, socket = 
-        @inferred Pluto.port_serversocket(Sockets.ip"0.0.0.0", nothing, 5543)
+        @inferred Pluto.port_serversocket(Pluto.ServerSession(), Sockets.ip"127.0.0.1", nothing, 5543)
 
     close(socket)
     @test 5543 <= port < 5600

@@ -209,7 +209,7 @@ const PkgPopup = ({ notebook, recent_event, clear_recent_event, disable_input })
 
     const [showterminal, set_showterminal] = useState(false)
 
-    const needs_first_instatiation = notebook.nbpkg?.restart_required_msg == null && !(notebook.nbpkg?.instantiated ?? true)
+    const needs_first_instatiation = !notebook.nbpkg?.install_blocked && notebook.nbpkg?.restart_required_msg == null && !(notebook.nbpkg?.instantiated ?? true)
     const busy = recent_event != null && ((notebook.nbpkg?.busy_packages ?? []).includes(recent_event.package_name) || needs_first_instatiation)
 
     const debounced_busy = useDebouncedTruth(busy, 2)
@@ -244,7 +244,7 @@ const PkgPopup = ({ notebook, recent_event, clear_recent_event, disable_input })
               </div>`
             : null}
         <div class="pkg-buttons">
-            ${recent_event?.is_disable_pkg || disable_input || notebook.nbpkg?.waiting_for_permission
+            ${recent_event?.is_disable_pkg || disable_input || notebook.nbpkg?.waiting_for_permission || notebook.nbpkg?.install_blocked
                 ? null
                 : html`<a
                       class="pkg-update"
@@ -257,7 +257,9 @@ const PkgPopup = ({ notebook, recent_event, clear_recent_event, disable_input })
                               alert(t("t_pkg_currently_busy"))
                           } else {
                               if (confirm(t("t_pkg_update_packages_description"))) {
-                                  pluto_actions.send("pkg_update", {}, { notebook_id: notebook.notebook_id })
+                                  pluto_actions.send("pkg_update", {}, { notebook_id: notebook.notebook_id }).then(({ message }) => {
+                                      if (message.ok === false) alert(message.why_not)
+                                  })
                               }
                           }
                           e.preventDefault()

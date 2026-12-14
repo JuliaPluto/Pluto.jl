@@ -58,6 +58,7 @@ Base.@kwdef mutable struct Notebook
     # package environment management
     nbpkg_ctx::Union{Nothing,PkgContext}=nothing # nothing means that the notebook is not (yet) using Pluto's automatic package manager.
     nbpkg_ctx_instantiated::Bool=false
+    nbpkg_install_blocked::Bool=false
     nbpkg_restart_recommended_msg::Union{Nothing,String}=nothing
     nbpkg_restart_required_msg::Union{Nothing,String}=nothing
     nbpkg_terminal_outputs::Dict{String,String}=Dict{String,String}()

@@ -37,6 +37,7 @@ import { awesome_line_wrapping } from "./CellInput/awesome_line_wrapping.js"
 import { PlutoActionsContext } from "../common/PlutoContext.js"
 import { ReactWidget } from "./CellInput/ReactWidget.js"
 import { set_cm_value } from "./FilePicker.js"
+import { access_notice, external_access_disabled } from "../common/NetworkAccess.js"
 import { t, th } from "../common/lang.js"
 
 /**
@@ -47,6 +48,7 @@ import { t, th } from "../common/lang.js"
  * */
 export const ProjectTomlEditor = ({ notebook, process_waiting_for_permission }) => {
     let pluto_actions = useContext(PlutoActionsContext)
+    const blocked = external_access_disabled(pluto_actions.get_session_options?.())
 
     const cm = useRef(/** @type {EditorView?} */ (null))
     const base = useRef(/** @type {any} */ (null))
@@ -92,6 +94,7 @@ export const ProjectTomlEditor = ({ notebook, process_waiting_for_permission }) 
     }, [currently_open])
 
     const submit = useCallback(() => {
+        if (blocked) return
         const view = cm.current
         if (view == null) return
 
@@ -119,7 +122,7 @@ export const ProjectTomlEditor = ({ notebook, process_waiting_for_permission }) 
                 alert(t("t_project_toml_editor_sync_failed", { error: err }))
             })
         close()
-    }, [close, original_project_toml])
+    }, [close, original_project_toml, blocked])
 
     const pwfp_ref = useRef(process_waiting_for_permission)
     pwfp_ref.current = process_waiting_for_permission
@@ -154,6 +157,7 @@ export const ProjectTomlEditor = ({ notebook, process_waiting_for_permission }) 
             state: EditorState.create({
                 doc: "Loading...",
                 extensions: [
+                    EditorState.readOnly.of(blocked),
                     lineNumbers(),
                     highlightSpecialChars(),
                     history(),
@@ -218,7 +222,8 @@ export const ProjectTomlEditor = ({ notebook, process_waiting_for_permission }) 
         })
         const current_cm = cm.current
         base.current.insertBefore(current_cm.dom, base.current.firstElementChild)
-    }, [])
+        return () => current_cm.destroy()
+    }, [blocked])
 
     return html`<dialog ref=${dialog_ref} class="pluto-modal pluto-modal-dark pluto-project_toml">
         <h1>${th("t_project_toml_editor_title")}</h1>
@@ -234,11 +239,11 @@ export const ProjectTomlEditor = ({ notebook, process_waiting_for_permission }) 
 
         <div class="project_toml_cm" ref=${base}></div>
 
-        <p>${th("t_project_toml_editor_status_tab_note")}</p>
+        <p>${blocked ? access_notice("Saving project changes") : th("t_project_toml_editor_status_tab_note")}</p>
 
         <label class="pkg-backup"><input type="checkbox" ref=${backup_checkbox_ref} /> ${t("t_project_toml_editor_backup_checkbox")}</label>
         <div class="final">
-            <button onClick=${cancel}>${t("t_project_toml_editor_cancel")}</button><button onClick=${submit}>${t("t_project_toml_editor_save")}</button>
+            <button onClick=${cancel}>${t("t_project_toml_editor_cancel")}</button><button disabled=${blocked} onClick=${submit}>${t("t_project_toml_editor_save")}</button>
         </div>
     </dialog>`
 }

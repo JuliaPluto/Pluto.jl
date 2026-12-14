@@ -8,6 +8,7 @@ import { t, th } from "../common/lang.js"
 import { exportNotebookDesktop, WarnForVisisblePasswords } from "./ExportBanner.js"
 import { useMillisSinceTruthy } from "./RunArea.js"
 import { cl } from "../common/ClassTable.js"
+import { access_notice, request_signal } from "../common/NetworkAccess.js"
 
 /** Add the &offline_bundle=true query parameter to a URL string */
 export const with_offline_bundle_query = (/** @type {string | URL | undefined} */ url) => {
@@ -21,9 +22,10 @@ export const with_offline_bundle_query = (/** @type {string | URL | undefined} *
 /**
  * @param {{
  *  notebook_id: String,
+ *  blocked: boolean,
  * }} props
  * */
-export const PlutoLandUpload = ({ notebook_id }) => {
+export const PlutoLandUpload = ({ notebook_id, blocked }) => {
     const [dialog_ref, open, close, _toggle] = useDialog()
     const [open_event_detail, set_open_event_detail] = useState(/** @type {Record<string, unknown>} */ ({}))
     const { download_url, download_filename } = open_event_detail
@@ -42,6 +44,7 @@ export const PlutoLandUpload = ({ notebook_id }) => {
     const [plutoland_data, set_plutoland_data] = useState(/** @type Record<string, unknown> */ ({}))
 
     const [upload_progress, set_upload_progress] = useState(0)
+    const [error_message, set_error_message] = useState("")
 
     // Show some fake progress while the server is processing the upload
     const [fake_progressing, set_fake_progressing] = useState(false)
@@ -55,11 +58,13 @@ export const PlutoLandUpload = ({ notebook_id }) => {
 
     const on_plutoland_upload = async () => {
         try {
+            set_error_message("")
             set_upload_flow_state("generating")
             set_upload_progress(0)
 
             // We download the HTML export **without** offline bundle. This makes the file much smaller so there is less work for pluto.land.
-            const notebook_response = await fetch(String(download_url))
+            const notebook_response = await fetch(String(download_url), { signal: request_signal(60000) })
+            if (!notebook_response.ok) throw new Error("Export failed")
             const notebook_blob = await notebook_response.blob()
 
             set_upload_flow_state("uploading")
@@ -69,18 +74,18 @@ export const PlutoLandUpload = ({ notebook_id }) => {
                 if (progress >= 1.0) set_fake_progressing(true)
             })
 
-            console.log(response)
-
             if (response.status === 200) {
                 const data = JSON.parse(response.response)
-                console.log(data)
                 set_plutoland_data(data)
                 set_upload_flow_state("success")
             } else {
-                set_upload_flow_state("error: Upload failed")
+                throw new Error("Upload failed")
             }
         } catch (error) {
-            set_upload_flow_state("error: " + error)
+            set_upload_flow_state("waiting")
+            set_error_message("Pluto could not confirm the upload. Check your connection or download the HTML file instead.")
+        } finally {
+            set_fake_progressing(false)
         }
     }
 
@@ -114,7 +119,7 @@ export const PlutoLandUpload = ({ notebook_id }) => {
                 })}
             </p>
             <div class="ple-bigbutton-container">
-                ${upload_flow_state === "waiting"
+                ${blocked ? access_notice("Sharing on pluto.land") : upload_flow_state === "waiting"
                     ? html`
                           <a
                               class="ple-bigbutton"
@@ -150,12 +155,15 @@ export const PlutoLandUpload = ({ notebook_id }) => {
                                       onClick=${async (e) => {
                                           e.preventDefault()
 
-                                          await fetch(`https://pluto.land/n/${plutoland_data.id}`, {
+                                          set_error_message("")
+                                          const response = await fetch(`./network/delete?id=${encodeURIComponent(plutoland_data.id)}`, {
+                                              signal: request_signal(),
                                               method: "DELETE",
                                               headers: {
                                                   "X-Creation-Secret": String(plutoland_data.creation_secret),
                                               },
-                                          })
+                                          }).catch(() => null)
+                                          if (!response?.ok) return set_error_message("Pluto could not confirm deletion. Check your connection and try again.")
                                           set_upload_flow_state("waiting")
                                           set_plutoland_data({})
                                       }}
@@ -164,8 +172,9 @@ export const PlutoLandUpload = ({ notebook_id }) => {
                                   </a>
                               </div>
                           </div>`
-                        : html` <div class="ple-plutoland-phase">Error: ${upload_flow_state}</div>`}
+                        : null}
             </div>
+            ${error_message && html`<p role="alert">${error_message}</p>`}
         </div>
         <div class="final"><button onClick=${close}>${t("t_frontmatter_cancel")}</button></div>
     </dialog>`
@@ -191,7 +200,9 @@ const upload_to_plutoland = (/** @type {File | Blob} */ filesource, onprogress =
         xhr.onerror = reject
         xhr.onabort = reject
 
-        xhr.open("POST", "https://pluto.land/n", true)
+        xhr.open("POST", "./network/upload", true)
+        xhr.timeout = 60000
+        xhr.ontimeout = reject
 
         xhr.upload.onprogress = function (e) {
             console.log("progress", e, xhr)

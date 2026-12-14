@@ -1,3 +1,4 @@
+import { request_signal } from "./NetworkAccess.js"
 import immer from "../imports/immer.js"
 import { timeout_promise, ws_address_from_base } from "./PlutoConnection.js"
 import { with_query_params } from "./URLTools.js"
@@ -10,6 +11,16 @@ export const BackendLaunchPhase = {
     notebook_running: 0.9,
     ready: 1.0,
 }
+
+// A failed launch must leave the preview usable and the run button available.
+export const reset_launch = (setStatePromise, launch_params) =>
+    setStatePromise({
+        backend_launch_phase: BackendLaunchPhase.wait_for_user,
+        disable_ui: launch_params.disable_ui,
+        binder_session_url: null,
+        binder_session_token: null,
+        backend_launch_logs: null,
+    })
 
 // The following function is based on the wonderful https://github.com/executablebooks/thebe which has the following license:
 
@@ -36,10 +47,20 @@ export const request_binder = (build_url, { on_log }) =>
     new Promise((resolve, reject) => {
         console.log("Starting binder connection to", build_url)
         try {
-            let es = new EventSource(build_url)
+            const es = new EventSource(build_url)
+            // Long builds are fine as long as Binder keeps reporting progress.
+            const stalled = () => {
+                es.close()
+                reject(new Error("No response from Binder"))
+            }
+            let timer = setTimeout(stalled, 120000)
+            const close = () => {
+                clearTimeout(timer)
+                es.close()
+            }
             es.onerror = (err) => {
                 console.error("Binder error: Lost connection to " + build_url, err)
-                es.close()
+                close()
                 reject(err)
             }
             let phase = null
@@ -51,7 +72,16 @@ export const request_binder = (build_url, { on_log }) =>
                 on_log(logs)
             }
             es.onmessage = (evt) => {
-                let msg = JSON.parse(evt.data)
+                clearTimeout(timer)
+                timer = setTimeout(stalled, 120000)
+                let msg
+                try {
+                    msg = JSON.parse(evt.data)
+                } catch (error) {
+                    close()
+                    reject(error)
+                    return
+                }
 
                 if (msg.phase && msg.phase !== phase) {
                     phase = msg.phase.toLowerCase()
@@ -64,11 +94,11 @@ export const request_binder = (build_url, { on_log }) =>
                 switch (msg.phase) {
                     case "failed":
                         console.error("Binder error: Failed to build", build_url, msg)
-                        es.close()
+                        close()
                         reject(new Error(msg))
                         break
                     case "ready":
-                        es.close()
+                        close()
 
                         resolve({
                             binder_session_url: trailingslash(msg.url) + "pluto/",
@@ -85,7 +115,11 @@ export const request_binder = (build_url, { on_log }) =>
 
 // view stats on https://stats.plutojl.org/
 export const count_stat = (page) =>
-    fetch(`https://stats.plutojl.org/count?p=/${page}&s=${screen.width},${screen.height},${devicePixelRatio}#skip_sw`, { cache: "no-cache" }).catch(() => {})
+    fetch("./network/count", {
+        signal: request_signal(),
+        method: "POST",
+        body: new URLSearchParams({ page, screen: `${screen.width},${screen.height},${devicePixelRatio}` }),
+    }).catch(() => {})
 
 /**
  * Start a 'headless' binder session, open our notebook in it, and connect to it.
@@ -130,7 +164,7 @@ export const start_binder = async ({ setStatePromise, connect, launch_params }) 
         )
 
         // fetch index to say hello to the pluto server. this ensures that the pluto server is running and it triggers JIT compiling some of the HTTP code.
-        await fetch(with_token(binder_session_url))
+        await fetch(with_token(binder_session_url), { signal: request_signal(60000) })
 
         await setStatePromise(
             immer((/** @type {import("../components/Editor.js").EditorState} */ state) => {
@@ -149,9 +183,15 @@ export const start_binder = async ({ setStatePromise, connect, launch_params }) 
             )
             console.log(`downloading locally and uploading `, upload_url, launch_params.notebookfile)
 
+            const file = await fetch(launch_params.notebookfile, {
+                integrity: launch_params.notebookfile_integrity ?? undefined,
+                signal: request_signal(60000),
+            })
+            if (!file.ok) throw new Error("Notebook download failed")
             return fetch(upload_url, {
+                signal: request_signal(60000),
                 method: "POST",
-                body: await (await fetch(new Request(launch_params.notebookfile, { integrity: launch_params.notebookfile_integrity }))).arrayBuffer(),
+                body: await file.arrayBuffer(),
             })
         }
 
@@ -163,6 +203,7 @@ export const start_binder = async ({ setStatePromise, connect, launch_params }) 
 
             console.log(`open ${p1}:`, open_url)
             return fetch(with_token(open_url), {
+                signal: request_signal(60000),
                 method: "POST",
             })
         }
@@ -218,6 +259,7 @@ export const start_binder = async ({ setStatePromise, connect, launch_params }) 
         })
     } catch (err) {
         console.error("Failed to initialize binder!", err)
-        alert("Something went wrong! 😮\n\nWe failed to initialize the binder connection. Please try again with a different browser, or come back later.")
+        await reset_launch(setStatePromise, launch_params)
+        alert("Pluto could not connect to Binder. Check your connection or download the notebook and open it locally.")
     }
 }

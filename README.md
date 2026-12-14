@@ -7,6 +7,14 @@
 > ```
 > See [plutojl.org/#install](https://plutojl.org/#install) for a complete guide to install Julia and Pluto!
 
+Pluto starts with external requests disabled. To allow package downloads,
+online services and usage reporting for one session, run
+`Pluto.run(external_telemetry=true)`. See [Network access in Pluto](frontend/network-access.md)
+for details and instructions for working offline.
+
+When running from a source checkout, [build the frontend](frontend-bundler/README.md)
+before starting Pluto. Release builds include these assets.
+
 <br>
 <br>
 <br>

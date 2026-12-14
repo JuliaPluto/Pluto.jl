@@ -51,7 +51,6 @@ random_data = rand(UInt8, 30)
 begin
 	import HTTP.URIs
 	import Base64
-	import Downloads
 end
 
 # ╔═╡ a85c0c0b-47d0-4377-bc22-3c87239a67b3
@@ -60,7 +59,7 @@ end
 download_cool(url::AbstractString, [path::AbstractString = tempname()]) -> path
 ```
 
-The same as [`Base.download`](@ref), but also supports [Data URLs](https://developer.mozilla.org/en-US/docs/Web/HTTP/Basics_of_HTTP/Data_URIs).
+Decode local [Data URLs](https://developer.mozilla.org/en-US/docs/Web/HTTP/Basics_of_HTTP/Data_URIs).
 """
 function download_cool(url::AbstractString, path::AbstractString=tempname())
 	if startswith(url, "data:")
@@ -83,7 +82,7 @@ function download_cool(url::AbstractString, path::AbstractString=tempname())
 		write(path, data)
 		path
 	else
-		Downloads.download(url, path)
+		throw(ArgumentError("Expected a data: URL"))
 	end
 end
 
@@ -127,7 +126,7 @@ download_cool_string(args...) = read(download_cool(args...), String)
 
 # ╔═╡ 525b2cb6-b7b9-436e-898e-a951e6a1f2f1
 #=╠═╡
-@test occursin("reactive", download_cool_string("https://raw.githubusercontent.com/fonsp/Pluto.jl/v0.17.1/README.md"))
+@test_throws ArgumentError download_cool("https://example.invalid")
   ╠═╡ =#
 
 # ╔═╡ 3630b4bc-ff63-426d-b95d-ae4e4f9ccd88

@@ -151,6 +151,7 @@ function notebook_to_js(notebook::Notebook)
                 "install_time_ns" => notebook.nbpkg_install_time_ns,
                 "busy_packages" => notebook.nbpkg_busy_packages,
                 "instantiated" => notebook.nbpkg_ctx_instantiated,
+                "install_blocked" => notebook.nbpkg_install_blocked,
             )
         end,
         "status_tree" => Status.tojs(notebook.status_tree),
@@ -614,8 +615,14 @@ end
 
 responses[:pkg_update] = function response_pkg_update(🙋::ClientRequest)
     require_notebook(🙋)
-    update_nbpkg(🙋.session, 🙋.notebook)
-    putclientupdates!(🙋.session, 🙋.initiator, UpdateMessage(:🦆, Dict(), nothing, nothing, 🙋.initiator))
+    result = try
+        update_nbpkg(🙋.session, 🙋.notebook)
+        Dict(:ok => true)
+    catch e
+        e isa InterruptException && rethrow()
+        Dict(:ok => false, :why_not => sprint(showerror, e))
+    end
+    putclientupdates!(🙋.session, 🙋.initiator, UpdateMessage(:🦆, result, nothing, nothing, 🙋.initiator))
 end
 
 

@@ -2,7 +2,6 @@ module SessionActions
 
 import ..Pluto: Pluto, Status, ServerSession, Notebook, Cell, emptynotebook, tamepath, new_notebooks_directory, without_pluto_file_extension, numbered_until_new, cutename, readwrite, update_save_run!, update_nbpkg_cache!, update_from_file, wait_until_file_unchanged, putnotebookupdates!, putplutoupdates!, load_notebook, clientupdate_notebook_list, WorkspaceManager, try_event_call, NewNotebookEvent, OpenNotebookEvent, ShutdownNotebookEvent, @asynclog, ProcessStatus, maybe_convert_path_to_wsl, move_notebook!, Throttled
 using FileWatching
-import ..Pluto.DownloadCool: download_cool
 import HTTP
 
 import UUIDs: UUID, uuid1
@@ -25,14 +24,13 @@ function open_url(session::ServerSession, url::AbstractString; kwargs...)
     name_from_url = startswith(url, r"https?://") ? strip(HTTP.unescapeuri(splitext(basename(HTTP.URI(url).path))[1])) : ""
     new_name = _isboring_original_name(name_from_url) ? cutename() : name_from_url
     
-    random_notebook = emptynotebook()
-    random_notebook.path = numbered_until_new(
-        joinpath(
-            new_notebooks_directory(), 
-            new_name
-        ); suffix=".jl")
-    
-    path = download_cool(url, random_notebook.path)
+    # Reserve a filename only once the entire download has succeeded.
+    path = mktempdir() do dir
+        tmp = Pluto.download_notebook(session, url, joinpath(dir, "download.jl"))
+        target = numbered_until_new(joinpath(new_notebooks_directory(), basename(new_name)); suffix=".jl")
+        readwrite(tmp, target)
+        target
+    end
     result = try_event_call(session, NewNotebookEvent())
     notebook = if result isa UUID
         open(session, path; notebook_id=result, kwargs...)

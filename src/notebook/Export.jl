@@ -26,7 +26,9 @@ function cdnified_html(filename::AbstractString;
         pluto_cdn_root::Union{Nothing,AbstractString}=nothing,
         offline_bundle::Bool=false,
     )
-    should_use_bundled_cdn = version ∈ (nothing, PLUTO_VERSION) && pluto_cdn_root === nothing
+    # The local bundle has different hashes from the upstream release. Use
+    # upstream source URLs for online exports and inline assets for offline ones.
+    should_use_bundled_cdn = offline_bundle && version ∈ (nothing, PLUTO_VERSION) && pluto_cdn_root === nothing
     distdir = offline_bundle ? frontend_dist_offline : frontend_dist
     
     @something(

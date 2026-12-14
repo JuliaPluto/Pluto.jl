@@ -3,6 +3,7 @@ import { html, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState
 import { PlutoActionsContext } from "../common/PlutoContext.js"
 import { highlight } from "./CellOutput.js"
 import { PkgTerminalView } from "./PkgTerminalView.js"
+import { access_notice } from "../common/NetworkAccess.js"
 import _ from "../imports/lodash-es.js"
 import { open_bottom_right_panel } from "./BottomRightPanel.js"
 import { ansi_to_html } from "../imports/AnsiUp.js"
@@ -513,8 +514,15 @@ export const ErrorMessage = ({ msg, stacktrace, plain_error, cell_id }) => {
             },
         },
         {
-            pattern: /^ArgumentError: Package (.*) not found in current path/,
+            pattern: /^ArgumentError: Package (.*) (?:not found in current path|.*is required but does not seem to be installed)/,
             display: (/** @type{string} */ x) => {
+                const nbpkg = pluto_actions.get_notebook()?.nbpkg
+                if (nbpkg?.enabled && nbpkg.install_blocked) {
+                    return html`<p>${x.split("\n")[0]}</p>
+                        <p>${access_notice("Automatic package installation")}</p>
+                        <p>To allow downloads, restart with <code>Pluto.run(external_telemetry=true)</code> and reopen this notebook.</p>`
+                }
+                if (!x.includes("not found in current path")) return default_rewriter.display(x)
                 if (pluto_actions.get_notebook().nbpkg?.enabled === false) {
                     const rewritten = x
                         .split("\n")

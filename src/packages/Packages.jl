@@ -101,7 +101,15 @@ function sync_nbpkg_core(
         
         removed = setdiff(old_packages, new_packages)
         added = setdiff(new_packages, old_packages)
-        can_skip = isempty(removed) && isempty(added) && notebook.nbpkg_ctx_instantiated
+        if isempty(old_packages) && isempty(new_packages)
+            # There is nothing to install or resolve, even with network access.
+            notebook.nbpkg_ctx_instantiated = true
+        end
+        # Existing manifests, standard libraries and registry metadata work
+        # from disk. Pkg.offline() is process-wide and can still fetch artifacts.
+        notebook.nbpkg_install_blocked = with_package_network(() -> false, precompile_session; on_deny=() -> true)
+        can_skip = notebook.nbpkg_install_blocked ||
+            (isempty(removed) && isempty(added) && notebook.nbpkg_ctx_instantiated)
 
         iolistener = let
             busy_packages = notebook.nbpkg_ctx_instantiated ? union(added, removed) : new_packages
@@ -525,6 +533,8 @@ function edit_project_toml(
     if strip(original_project_toml) == strip(new_project_toml)
         return
     end
+    with_package_network(() -> nothing, session;
+        on_deny=() -> throw(ExternalAccessDisabled("Editing Project.toml")))
     if occursin("[sources", new_project_toml) && VERSION < v"1.12.0"
         error("[sources] is not supported in this Julia version.")
     end
@@ -754,6 +764,8 @@ end
 function update_nbpkg(session, notebook::Notebook; level::Pkg.UpgradeLevel=Pkg.UPLEVEL_MAJOR, backup::Bool=true, save::Bool=true)
     @assert will_run_pkg(notebook)
 
+    with_package_network(() -> nothing, session;
+        on_deny=() -> throw(ExternalAccessDisabled("Updating packages")))
     bp = if backup && save
         writebackup(notebook)
     end

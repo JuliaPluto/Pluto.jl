@@ -44,7 +44,8 @@ You can configure some of Pluto's more technical behaviour using keyword argumen
 For the full list, see the [`Pluto.Configuration`](@ref) module. Some **common parameters**:
 
 - `launch_browser`: Optional. Whether to launch the system default browser. Disable this on SSH and such.
-- `host`: Optional. The default `host` is `"127.0.0.1"`. For wild setups like Docker and heroku, you might need to change this to `"0.0.0.0"`.
+- `host` must be a loopback address (default `127.0.0.1`).
+- `external_telemetry=true` opts into external requests for this session only. See [Network access](https://plutojl.org/en/docs/launch-pluto/#external-telemetry).
 - `port`: Optional. The default `port` is `1234`.
 - `auto_reload_from_file`: Reload when the `.jl` file is modified. The default is `false`.
 
@@ -66,7 +67,13 @@ end
 const is_first_run = Ref(true)
 
 "Return a port and serversocket to use while taking into account the `favourite_port`."
-function port_serversocket(hostIP::Sockets.IPAddr, favourite_port, port_hint)
+function port_serversocket(session, hostIP::Sockets.IPAddr, favourite_port, port_hint)
+    with_network(session, :listen, hostIP; on_deny=() -> throw(ArgumentError("Pluto requires a loopback host"))) do
+        bind_loopback(hostIP, favourite_port, port_hint)
+    end
+end
+
+function bind_loopback(hostIP, favourite_port, port_hint)
     if favourite_port === nothing
         port = UInt16(port_hint)
         while true
@@ -168,6 +175,16 @@ function default_headers_middleware(handler)
         set_content_length!(response)
         # https://github.com/fonsp/Pluto.jl/pull/722
         HTTP.setheader(response, "Referrer-Policy" => "same-origin")
+        HTTP.setheader(response, "X-DNS-Prefetch-Control" => "off")
+        # An SVG opened directly must not run scripts with the editor's origin.
+        policy = if HTTP.header(response, "Content-Type", "") == "image/svg+xml"
+            "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:"
+        else
+            "default-src 'self' data: blob:; connect-src 'self' data: blob: ws://localhost:* ws://127.0.0.1:*; " *
+            "script-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob:; style-src 'self' 'unsafe-inline'; " *
+            "img-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'"
+        end
+        HTTP.setheader(response, "Content-Security-Policy" => policy)
         # https://www.w3.org/Protocols/rfc2616/rfc2616-sec14.html#:~:text=is%202%20minutes.-,14.38%20Server
         HTTP.setheader(response, "Server" => "Pluto.jl/$(PLUTO_VERSION_STR[2:end]) Julia/$(JULIA_VERSION_STR[2:end])")
         response
@@ -192,6 +209,13 @@ function run!(session::ServerSession)
     # `HTTP.streamhandler` reads the request body, calls `app`, and writes the response.
     streamed_app = HTTP.streamhandler(app)
 
+    host = session.options.server.host
+    hostIP = host == "localhost" ? Sockets.ip"127.0.0.1" : parse(Sockets.IPAddr, host)
+    favourite_port = session.options.server.port
+    port_hint = session.options.server.port_hint
+
+    local port, serversocket = port_serversocket(session, hostIP, favourite_port, port_hint)
+
     let n = session.options.server.notebook
         SessionActions.open.((session,), 
             n === nothing ? [] : 
@@ -200,13 +224,6 @@ function run!(session::ServerSession)
             run_async=true,
         )
     end
-
-    host = session.options.server.host
-    hostIP = parse(Sockets.IPAddr, host)
-    favourite_port = session.options.server.port
-    port_hint = session.options.server.port_hint
-
-    local port, serversocket = port_serversocket(hostIP, favourite_port, port_hint)
 
     on_shutdown() = @sync begin
         # Called by `Base.close(::RunningPlutoServer)`, before the HTTP server is closed.
@@ -223,6 +240,13 @@ function run!(session::ServerSession)
     end
 
     server = http_listen!(serversocket) do http::HTTP.Stream
+        # Use the socket, never Host, Origin or a forwarded address, for both protocols.
+        if !with_network(() -> true, session, :accept, peer_ip(http); on_deny=() -> false)
+            HTTP.setstatus(http, 403)
+            HTTP.startwrite(http)
+            HTTP.closewrite(http)
+            return
+        end
         # the if statement below asks if the current request is a "websocket upgrade" request: the start of a websocket connection.
         if HTTP.WebSockets.isupgrade(http.message)
             secret_required = let
@@ -326,7 +350,9 @@ function run!(session::ServerSession)
 
     server_running() =
         try
-            HTTP.get("http://$(hostIP):$(port)$(session.options.server.base_url)ping"; status_exception=false, retry=false, CLIENT_TIMEOUT_KWARGS...).status == 200
+            literal = hostIP isa Sockets.IPv6 ? "[$hostIP]" : string(hostIP)
+            network_request(session, :ping, "http://$literal:$port$(session.options.server.base_url)ping";
+                on_deny=() -> false, on_response=r -> r.status == 200)
         catch
             false
         end
@@ -334,7 +360,8 @@ function run!(session::ServerSession)
     WorkspaceManager.poll(server_running, 5.0, 1.0)
 
     address = pretty_address(session, hostIP, port)
-    if session.options.server.launch_browser && open_in_default_browser(address)
+    if session.options.server.launch_browser && with_network(() -> open_in_default_browser(address),
+            session, :browser, http_endpoint(address); on_deny=() -> false)
         @info("\nOpening $address in your default browser... ~ have fun!\n\n")
     else
         @info("\nGo to $address in your browser to start writing ~ have fun!\n\n")
@@ -344,15 +371,12 @@ function run!(session::ServerSession)
     # Trigger ServerStartEvent with server details
     try_event_call(session, ServerStartEvent(address, port))
 
-    if frontend_directory() == "frontend"
-        @info("It looks like you are developing the Pluto package, using the unbundled frontend...")
-    end
-
-    # Start this in the background, so that the first notebook launch (which will trigger registry update) will be faster
-    initial_registry_update_task = @asynclog withtoken(pkg_token) do
-        will_update = !PkgCompat.check_registry_age()
-        PkgCompat.update_registries(; force = false)
-        will_update && println("    Updating registry done ✓")
+    initial_registry_update_task = @asynclog with_package_network(session; on_deny=() -> nothing) do
+        withtoken(pkg_token) do
+            will_update = !PkgCompat.check_registry_age()
+            PkgCompat.update_registries(; force=false)
+            will_update && println("    Updating registry done ✓")
+        end
     end
 
     return RunningPlutoServer(server, on_shutdown, initial_registry_update_task)

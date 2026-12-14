@@ -1,6 +1,7 @@
 import { is_desktop } from "../components/DesktopInterface.js"
 import immer from "../imports/immer.js"
-import { BackendLaunchPhase } from "./Binder.js"
+import { request_signal } from "./NetworkAccess.js"
+import { BackendLaunchPhase, reset_launch } from "./Binder.js"
 import { timeout_promise } from "./PlutoConnection.js"
 import { with_query_params } from "./URLTools.js"
 
@@ -33,9 +34,13 @@ export const start_local = async ({ setStatePromise, connect, launch_params }) =
         let open_response
 
         // We download the notebook file contents, and then upload them to the Pluto server.
-        const notebook_contents = await (
-            await fetch(new Request(launch_params.notebookfile, { integrity: launch_params.notebookfile_integrity ?? undefined }))
-        ).arrayBuffer()
+        const file = await fetch(launch_params.notebookfile, {
+            integrity: launch_params.notebookfile_integrity ?? undefined,
+            signal: request_signal(60000),
+        })
+        // Never upload an error page or a JSON error as a notebook.
+        if (!file.ok) throw new Error("Notebook download failed")
+        const notebook_contents = await file.arrayBuffer()
 
         open_response = await fetch(
             with_token(
@@ -51,6 +56,7 @@ export const start_local = async ({ setStatePromise, connect, launch_params }) =
             {
                 method: "POST",
                 body: notebook_contents,
+                signal: request_signal(60000),
             }
         )
 
@@ -88,7 +94,8 @@ export const start_local = async ({ setStatePromise, connect, launch_params }) =
             window.parent.location.href = with_token(edit_url)
         })
     } catch (err) {
-        console.error("Failed to initialize binder!", err)
-        alert("Something went wrong! 😮\n\nWe failed to open this notebook. Please try again with a different browser, or come back later.")
+        console.error("Failed to open notebook", err)
+        await reset_launch(setStatePromise, launch_params)
+        alert("Pluto could not open the notebook. Check your connection or return to the welcome page and reopen the example.")
     }
 }

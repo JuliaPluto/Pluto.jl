@@ -52,7 +52,7 @@ export const FeaturedCard = ({ entry, source_manifest, direct_html_links, disabl
                 slider_server_url: source_url?.includes("cdn.jsdelivr.net/gh/JuliaPluto/featured") ? null : u(source_manifest?.slider_server_url),
             })
 
-    const author = author_info(entry.frontmatter)
+    const author = author_info(entry.frontmatter ?? {})
 
     return html`
         <featured-card style=${`--card-color-hue: ${str_to_degree(entry.id)}deg;`}>
@@ -61,7 +61,7 @@ export const FeaturedCard = ({ entry, source_manifest, direct_html_links, disabl
                 ? null
                 : html`
                       <div class="author">
-                          <img src=${author.image ?? transparent_svg} loading=${image_loading} />
+                          <img src=${u(author.image) ?? transparent_svg} loading=${image_loading} />
                           <span>
                               <a href=${author.url}>${author.name}</a>
                               ${author.has_coauthors ? html` and others` : null}
@@ -113,10 +113,6 @@ const author_info_item = (x) => {
         }
     } else if (x instanceof Object) {
         let { name, image, url } = x
-
-        if (image == null && !_.isEmpty(url)) {
-            image = url + ".png?size=48"
-        }
 
         return {
             name,

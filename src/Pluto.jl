@@ -61,6 +61,7 @@ include("./notebook/frontmatter.jl")
 include("./notebook/Events.jl")
 include("./webserver/HTTPCompat.jl")
 include("./webserver/Session.jl")
+include("./webserver/Network.jl")
 include("./webserver/timer callback.jl")
 include("./webserver/PutUpdates.jl")
 
@@ -83,6 +84,7 @@ include("./webserver/MsgPack.jl")
 include("./webserver/SessionActions.jl")
 include("./webserver/Static.jl")
 include("./webserver/Authentication.jl")
+include("./webserver/NetworkOperations.jl")
 include("./webserver/Router.jl")
 include("./webserver/Dynamic.jl")
 include("./webserver/REPLTools.jl")
@@ -98,8 +100,6 @@ export activate_notebook_environment
 export will_use_pluto_pkg
 
 include("./precompile.jl")
-
-const pluto_boot_environment_path = Ref{String}()
 
 function julia_compat_issue(short::String)
     if short == "1.14"
@@ -140,9 +140,6 @@ function warn_julia_compat()
 end
 
 function __init__()
-    pluto_boot_environment_name = "pluto-boot-environment-$(VERSION)-$(PLUTO_VERSION)"
-    pluto_boot_environment_path[] = Scratch.@get_scratch!(pluto_boot_environment_name)
-
     # Print a welcome banner
     if (get(ENV, "JULIA_PLUTO_SHOW_BANNER", "1") != "0" &&
         get(ENV, "CI", "🍄") != "true" && isinteractive())
