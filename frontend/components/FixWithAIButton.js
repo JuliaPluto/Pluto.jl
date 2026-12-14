@@ -5,9 +5,7 @@ import { open_pluto_popup } from "../common/open_pluto_popup.js"
 import { start_ai_suggestion } from "./CellInput/ai_suggestion.js"
 import { t } from "../common/lang.js"
 import { get_settings } from "./Settings.js"
-
-const ai_server_url = "https://pluto-simple-llm-features.plutojl.deno.net/"
-const endpoint_url = `${ai_server_url}fix-syntax-error-v1`
+import { request_signal } from "../common/NetworkAccess.js"
 
 const pluto_premium_llm_key = localStorage.getItem("pluto_premium_llm_key")
 
@@ -16,27 +14,9 @@ let serverAvailabilityPromise = null
 
 const checkServerAvailability = async () => {
     if (serverAvailabilityPromise === null) {
-        serverAvailabilityPromise = Promise.all([
-            // Check our AI endpoint
-            fetch(endpoint_url, {
-                method: "GET",
-            })
-                .then((response) => response.ok)
-                .catch(() => {
-                    console.warn("AI features disabled: Unable to access Pluto AI server. This may be due to network restrictions.")
-                    return false
-                }),
-            // Check if ChatGPT domain is accessible. If not, then the uni has blocked the domain (probably) and we want to disable AI features.
-            fetch("https://chat.openai.com/favicon.ico", {
-                method: "HEAD",
-                mode: "no-cors",
-            })
-                .then(() => true)
-                .catch(() => {
-                    console.warn("AI features disabled: Unable to access ChatGPT domain. This may be due to network restrictions.")
-                    return false
-                }),
-        ]).then(([endpointAvailable, chatGPTAvailable]) => endpointAvailable && chatGPTAvailable)
+        serverAvailabilityPromise = fetch("./network/ai-status", { signal: request_signal() })
+            .then((r) => r.ok && r.json())
+            .catch(() => false)
     }
     return serverAvailabilityPromise
 }
@@ -141,7 +121,8 @@ export const FixWithAIButton = ({ cell_id, diagnostics, last_run_timestamp }) =>
             // Combine all diagnostic messages into a single error message
             const error_message = diagnostics.map((d) => d.message).join("\n")
 
-            const response = await fetch(endpoint_url, {
+            const response = await fetch("./network/ai-fix", {
+                signal: request_signal(),
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
@@ -155,7 +136,7 @@ export const FixWithAIButton = ({ cell_id, diagnostics, last_run_timestamp }) =>
 
             if (!response.ok) {
                 const error = await response.json()
-                throw new Error(error.error || "unkown error")
+                throw new Error(error.error || "The AI service is unavailable. Try again later.")
             }
 
             let { fixed_code } = await response.json()

@@ -15,7 +15,7 @@ import TOML
     Pkg.Registry.add(pluto_test_registry_spec)
 
     @testset "Basic $(use_distributed_stdlib ? "Distributed" : "Malt")" for use_distributed_stdlib in (false, true)
-        🍭 = ServerSession()
+        🍭 = online_session()
         🍭.options.evaluation.workspace_use_distributed_stdlib = use_distributed_stdlib
 
         # See https://github.com/JuliaPluto/PlutoPkgTestRegistry
@@ -228,7 +228,7 @@ import TOML
     simple_import_notebook = read(simple_import_path, String)
 
     @testset "Manifest loading" begin
-        🍭 = ServerSession()
+        🍭 = online_session()
 
         dir = mktempdir()
         path = joinpath(dir, "hello.jl")
@@ -254,7 +254,7 @@ import TOML
     @testset "Package added by url" begin
         url_notebook = read(joinpath(pkg_fixtures, "url_import.jl"), String)
 
-        🍭 = ServerSession()
+        🍭 = online_session()
 
         dir = mktempdir()
         path = joinpath(dir, "hello.jl")
@@ -278,7 +278,7 @@ import TOML
     
     future_notebook = read(joinpath(pkg_fixtures, "future_nonexisting_version.jl"), String)
     @testset "Recovery from unavailable versions" begin
-        🍭 = ServerSession()
+        🍭 = online_session()
 
         dir = mktempdir()
         path = joinpath(dir, "hello.jl")
@@ -303,7 +303,7 @@ import TOML
 
 
     @testset "Pkg cell -- dynamically added" begin
-        🍭 = ServerSession()
+        🍭 = online_session()
         
         notebook = Notebook([
             Cell("1"),
@@ -357,7 +357,7 @@ import TOML
     
     pkg_cell_notebook = read(joinpath(pkg_fixtures, "pkg_cell.jl"), String)
     @testset "Pkg cell -- loaded from file" begin
-        🍭 = ServerSession()
+        🍭 = online_session()
 
         dir = mktempdir()
         for n in ["Project.toml", "Manifest.toml"]
@@ -411,7 +411,7 @@ import TOML
     end
 
     @testset "DrWatson cell" begin
-        🍭 = ServerSession()
+        🍭 = online_session()
 
         notebook = Notebook([
             Cell("using Plots"),
@@ -433,7 +433,7 @@ import TOML
     end
 
     @testset "File format -- Backwards compat" begin
-        🍭 = ServerSession()
+        🍭 = online_session()
         
         pre_pkg_notebook = read(joinpath(pkg_fixtures, "old_import.jl"), String)
         dir = mktempdir()
@@ -482,14 +482,14 @@ import TOML
         @test !occursin("0.3.1", read(f, String))
 
         @test num_backups_in(dir) == 0
-        Pluto.update_notebook_environment(f)
+        Pluto.update_notebook_environment(f; external_telemetry=true)
 
         @test num_backups_in(dir) == 1
         @test has_embedded_pkgfiles(read(f, String))
         @test !Pluto.only_versions_differ(f, simple_import_path)
         @test occursin("0.3.1", read(f, String))
 
-        Pluto.update_notebook_environment(f)
+        Pluto.update_notebook_environment(f; external_telemetry=true)
         @test_skip num_backups_in(dir) == 1
     end
 
@@ -499,7 +499,7 @@ import TOML
             original_path = joinpath(pkg_fixtures, "$(name).jl")
             original_contents = read(original_path, String)
 
-            🍭 = ServerSession()
+            🍭 = online_session()
     
             dir = mktempdir()
             path = joinpath(dir, "hello.jl")
@@ -566,7 +566,7 @@ import TOML
     end
 
     @testset "Race conditions" begin
-        🍭 = ServerSession()
+        🍭 = online_session()
         lag = 0.2
         🍭.options.server.simulated_pkg_lag = lag
 
@@ -617,7 +617,7 @@ import TOML
     end
 
     @testset "PlutoRunner Syntax Error" begin
-        🍭 = ServerSession()
+        🍭 = online_session()
 
         notebook = Notebook([
             Cell("1 +"),
@@ -654,7 +654,7 @@ import TOML
             before_sync = precomp_entries()
             @test before_sync == []
             
-            🍭 = ServerSession()
+            🍭 = online_session()
             # make compiler settings of the worker match or not match the server settings
             let
                 # you can find out which settings are relevant for cache validation by looking at the field names of `Base.CacheFlags`.
@@ -727,7 +727,7 @@ import TOML
             Cell("LOAD_PATH[begin]"),
             Cell("LOAD_PATH[end]"),
         ])
-        🍭 = ServerSession()
+        🍭 = online_session()
         update_run!(🍭, notebook, notebook.cells)
         @test isnothing(notebook.nbpkg_ctx)
         @test notebook.cells[2].output.body == sprint(Base.show, LOAD_PATH[begin])

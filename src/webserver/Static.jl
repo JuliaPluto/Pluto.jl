@@ -5,7 +5,7 @@ import MIMEs
 
 
 function frontend_directory(; allow_bundled::Bool=true)
-    if allow_bundled && isdir(project_relative_path("frontend-dist")) && (get(ENV, "JULIA_PLUTO_FORCE_BUNDLED", "nein") == "ja" || !is_pluto_dev())
+    if allow_bundled && frontend_dist_exists
         "frontend-dist"
     else
         "frontend"

@@ -56,16 +56,22 @@ end
     ["--compile=min", "--startup-file=no", "--history-file=no"]
 end
 
-@testset "Authentication" begin
-    basic_nb_path = Pluto.project_relative_path("sample", "Basic.jl")
-
-    port = 23832
-    options = Pluto.Configuration.from_flat_kwargs(; port, launch_browser=false, workspace_use_distributed=false)
+function check_authentication(sample_url; external_telemetry)
+    options = Pluto.Configuration.from_flat_kwargs(; port=23832, external_telemetry, launch_browser=false, workspace_use_distributed=false)
     🍭 = Pluto.ServerSession(; options)
-    host = 🍭.options.server.host
-    secret = 🍭.secret
-    println("Launching test server...")
     server = Pluto.run!(🍭)
+    try
+        check_routes(🍭, sample_url)
+    finally
+        close(server)
+    end
+end
+
+function check_routes(🍭, sample_url)
+    basic_nb_path = Pluto.project_relative_path("sample", "Basic.jl")
+    host = 🍭.options.server.host
+    port = 🍭.options.server.port
+    secret = 🍭.secret
 
     local_url(suffix) = "http://$host:$port/$suffix"
     withsecret(url) = occursin('?', url) ? "$url&secret=$secret" : "$url?secret=$secret"
@@ -94,7 +100,7 @@ end
     broken_routes = [
         ("../tsconfig.json", "GET"),
         ("/img/", "GET"),
-        ("open.png?url=$(URIs.escapeuri("https://raw.githubusercontent.com/fonsp/Pluto.jl/v0.14.5/sample/Basic.jl"))", "GET"),
+        ("open.png?url=$(URIs.escapeuri(sample_url))", "GET"),
     ]
     
     for (suffix, method) in public_routes
@@ -134,9 +140,9 @@ end
     effect_routes = [
         ("new", "GET"),
         ("new", "POST"),
-        ("open?url=$(URIs.escapeuri("https://raw.githubusercontent.com/fonsp/Pluto.jl/v0.14.5/sample/Basic.jl"))", "GET"),
-        ("open?url=$(URIs.escapeuri("https://raw.githubusercontent.com/fonsp/Pluto.jl/v0.14.5/sample/Basic.jl"))&execution_allowed=asdf", "GET"),
-        ("open?url=$(URIs.escapeuri("https://raw.githubusercontent.com/fonsp/Pluto.jl/v0.14.5/sample/Basic.jl"))", "POST"),
+        ("open?url=$(URIs.escapeuri(sample_url))", "GET"),
+        ("open?url=$(URIs.escapeuri(sample_url))&execution_allowed=asdf", "GET"),
+        ("open?url=$(URIs.escapeuri(sample_url))", "POST"),
         ("open?path=$(URIs.escapeuri(basic_nb_path |> tempcopy))", "GET"),
         ("open?path=$(URIs.escapeuri(basic_nb_path |> tempcopy))", "POST"),
         ("sample/Basic.jl", "GET"),
@@ -227,7 +233,31 @@ end
         end
     end
 
-    close(server)
+    # Opening a notebook starts package setup and evaluation asynchronously.
+    # Closing the server in the middle of either can interrupt the workspace.
+    @test poll(60) do
+        all(nb -> isready(nb.executetoken), values(🍭.notebooks))
+    end
+end
+
+@testset "Authentication with a loopback notebook" begin
+    sample = read(Pluto.project_relative_path("sample", "Basic.jl"))
+    requests = Ref(0)
+    fixture = HTTP.serve!("127.0.0.1", 0; listenany=true) do request
+        request.target == "/sample/Basic.jl" || return HTTP.Response(404)
+        requests[] += 1
+        HTTP.Response(200, sample)
+    end
+    try
+        check_authentication("http://127.0.0.1:$(HTTP.port(fixture))/sample/Basic.jl"; external_telemetry=false)
+        @test requests[] == 3
+    finally
+        close(fixture)
+    end
+end
+
+@testset "Authentication with a remote notebook" begin
+    check_authentication("https://raw.githubusercontent.com/fonsp/Pluto.jl/v0.14.5/sample/Basic.jl"; external_telemetry=true)
 end
 
 @testset "disable mimetype via workspace_custom_startup_expr" begin

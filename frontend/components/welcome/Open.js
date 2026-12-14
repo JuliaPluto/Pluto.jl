@@ -4,6 +4,7 @@ import { html, useState } from "../../imports/Preact.js"
 import { FilePicker } from "../FilePicker.js"
 import { PasteHandler } from "../PasteHandler.js"
 import { guess_notebook_location } from "../../common/NotebookLocationFromURL.js"
+import { access_notice, external_access_disabled, network_help } from "../../common/NetworkAccess.js"
 import { t, th } from "../../common/lang.js"
 
 import * as desktop from "../DesktopInterface.js"
@@ -19,8 +20,16 @@ import { is_desktop } from "../DesktopInterface.js"
  * }} props
  */
 export const Open = ({ client, connected, CustomPicker, show_samples, on_start_navigation }) => {
+    const [gist_error, set_gist_error] = useState(false)
     const on_open_path = async (new_path) => {
-        const processed = await guess_notebook_location(new_path)
+        set_gist_error(false)
+        let processed
+        try {
+            processed = await guess_notebook_location(new_path)
+        } catch {
+            set_gist_error(true)
+            return
+        }
         on_start_navigation(processed.display_url ?? processed.path_or_url)
         window.location.href = (processed.type === "path" ? link_open_path : link_open_url)(processed.path_or_url)
     }
@@ -74,7 +83,12 @@ export const Open = ({ client, connected, CustomPicker, show_samples, on_start_n
                           aria_label=${t("t_aria_label_filepicker_open")}
                       />
                   `}
-        </div>`
+        </div>
+        ${gist_error ? html`<p role="alert">
+            ${external_access_disabled(client?.session_options)
+                ? access_notice("Opening a GitHub Gist")
+                : html`Pluto could not open the Gist. Check the link and your connection, or open a local file. ${network_help}`}
+        </p>` : null}`
 }
 
 export const link_open_path = (path, execution_allowed = false) => "open?" + new URLSearchParams({ path: path }).toString()

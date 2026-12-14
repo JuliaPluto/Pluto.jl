@@ -6,6 +6,7 @@ import _ from "../imports/lodash-es.js"
 import { empty_notebook_state, is_editor_embedded_inside_editor, set_disable_ui_css } from "../editor.js"
 import { create_pluto_connection, ws_address_from_base } from "../common/PlutoConnection.js"
 import { init_feedback } from "../common/Feedback.js"
+import { access_notice, external_access_disabled } from "../common/NetworkAccess.js"
 import { serialize_cells, deserialize_cells, detect_deserializer } from "../common/Serialization.js"
 
 import { FilePicker } from "./FilePicker.js"
@@ -231,6 +232,7 @@ const first_true_key = (obj) => {
  *  install_time_ns: number?,
  *  busy_packages: string[],
  *  instantiated: boolean,
+ *  install_blocked?: boolean,
  * }}
  */
 
@@ -1793,6 +1795,7 @@ ${t("t_key_autosave_description")}`
                     <${ConfirmBeforeLongRuntime} />
                     <${PlutoLandUpload}
                         notebook_id=${notebook.notebook_id}
+                        blocked=${external_access_disabled(this.client.session_options)}
                         notebookexport_url=${this.export_url("notebookexport")}
                     />
                     <${BigPkgTerminal}
@@ -1893,13 +1896,13 @@ ${t("t_key_autosave_description")}`
                                 icon: InlineIonicon("help-circle-outline", { inlineMargin: false }),
                             })}</a>
                             <span class="footer-spacer" style="flex: 1 1 0%; min-width: 5ch;"></span>
-                            <form id="feedback" action="#" method="post">
+                            ${external_access_disabled(this.client.session_options) ? access_notice("Sending feedback") : html`<form id="feedback" action="#" method="post">
                                 <label for="opinion">${th("t_feedback_about_pluto", {
                                     pluto: html`<a href="https://plutojl.org/" target="_blank">Pluto.jl</a>`,
                                 })}</label>
                                 <input type="text" name="opinion" id="opinion" autocomplete="off" placeholder=${t("t_instant_feedback_ellipsis")} />
                                 <button>${t("t_instant_feedback_send")}</button>
-                            </form>
+                            </form>`}
                         </div>
                     </footer>
                     <${Popup} 

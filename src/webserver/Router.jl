@@ -1,6 +1,16 @@
 
 function http_router_for(session::ServerSession)
     router = HTTP.Router(default_404_response)
+    register_network_operations!(router, session)
+    HTTP.register!(router, "GET", "/thumbnail", _ -> thumbnail())
+    HTTP.register!(router, "GET", "/network-access", _ -> begin
+        guide = Markdown.parse(read(project_relative_path("frontend", "network-access.md"), String))
+        local_response("""<!DOCTYPE html><html lang="en"><meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <title>Network access in Pluto</title>
+            <style>html {color-scheme: light dark} body {font: 1rem/1.6 system-ui; max-width: 68ch; margin: 3rem auto; padding: 0 1rem} pre {overflow: auto}</style>
+            <main>$(Markdown.html(guide))</main></html>"""; mime="text/html; charset=utf-8")
+    end)
     security = session.options.security
     
     function create_serve_onefile(path)
@@ -26,6 +36,13 @@ function http_router_for(session::ServerSession)
         catch e
             if e isa SessionActions.NotebookIsRunningException
                 notebook_response(e.notebook; home_url, as_redirect)
+            elseif e isa ExternalAccessDisabled
+                error_response(403, "Notebook download unavailable",
+                    """External downloads are unavailable because <code>external_telemetry=false</code>.
+                    Open a local file or restart Pluto with <code>Pluto.run(external_telemetry=true)</code>.
+                    <a href="./network-access">Read about network access</a>.""")
+            elseif e isa SessionActions.UserError
+                error_response(502, title, htmlesc(e.msg))
             else
                 error_response(500, title, advice, sprint(showerror, e, stacktrace(catch_backtrace())))
             end

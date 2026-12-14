@@ -3,6 +3,7 @@ import { open_pluto_popup } from "../common/open_pluto_popup.js"
 import _ from "../imports/lodash-es.js"
 import { html, useEffect, useState } from "../imports/Preact.js"
 import { InlineIonicon } from "./PlutoLandUpload.js"
+import { disabled_message, network_help } from "../common/NetworkAccess.js"
 
 export const nbpkg_fingerprint = (nbpkg) => (nbpkg == null ? [null] : Object.entries(nbpkg).flat())
 
@@ -51,7 +52,7 @@ export const package_status = ({ nbpkg, package_name, available_versions, is_dis
     let chosen_version = nbpkg?.installed_versions[package_name] ?? null
     if (chosen_version === "nothing") chosen_version = "..."
     const nbpkg_waiting_for_permission = nbpkg?.waiting_for_permission ?? false
-    const busy = !nbpkg_waiting_for_permission && ((nbpkg?.busy_packages ?? []).includes(package_name) || !(nbpkg?.instantiated ?? true))
+    const busy = !nbpkg?.install_blocked && !nbpkg_waiting_for_permission && ((nbpkg?.busy_packages ?? []).includes(package_name) || !(nbpkg?.instantiated ?? true))
 
     const package_name_pretty = html`<a class="package-name" href=${package_url}><b>${package_name}</b></a> `
 
@@ -73,6 +74,10 @@ export const package_status = ({ nbpkg, package_name, available_versions, is_dis
         status = "disable_pkg"
         hint_raw = t("t_pkg_disables_str", { function: f_name })
         hint = th("t_pkg_disables_str", { function: html`<b>${f_name}</b>` })
+    } else if (nbpkg?.install_blocked && !_.isEqual(available_versions, ["stdlib"])) {
+        status = "disable_pkg"
+        hint_raw = disabled_message("Automatic package installation")
+        hint = html`${package_name_pretty} ${hint_raw} ${network_help}`
     } else if (chosen_version != null || _.isEqual(available_versions, ["stdlib"])) {
         if (chosen_version == null || chosen_version === "stdlib") {
             status = "installed"

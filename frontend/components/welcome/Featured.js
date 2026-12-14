@@ -1,6 +1,7 @@
 import _ from "../../imports/lodash-es.js"
 import { html, useEffect, useState } from "../../imports/Preact.js"
 import register from "../../imports/PreactCustomElement.js"
+import { request_signal } from "../../common/NetworkAccess.js"
 import { FeaturedCard } from "./FeaturedCard.js"
 import { t, th } from "../../common/lang.js"
 
@@ -65,23 +66,16 @@ const offline_html = html`
     <div class="featured-source">
         <h1>${placeholder_data[0]?.title}</h1>
         <p>Here are a couple of notebooks to get started with Pluto.jl:</p>
-        <ul>
-            <li>1. <a href="sample/Getting%20started.jl">Getting started</a></li>
-            <li>2. <a href="sample/Markdown.jl">Markdown</a></li>
-            <li>3. <a href="sample/Basic%20mathematics.jl">Basic mathematics</a></li>
-            <li>4. <a href="sample/Interactivity.jl">Interactivity</a></li>
-            <li>5. <a href="sample/PlutoUI.jl.jl">PlutoUI.jl</a></li>
-            <li>6. <a href="sample/Plots.jl.jl">Plots.jl</a></li>
-            <li>7. <a href="sample/Tower%20of%20Hanoi.jl">Tower of Hanoi</a></li>
-            <li>8. <a href="sample/JavaScript.jl">JavaScript</a></li>
-        </ul>
-        <br />
-        <br />
-        <br />
-        <br />
-        <br />
-        <br />
-        <p>Tip: <em>Visit this page again when you are connected to the internet to read our online collection of featured notebooks.</em></p>
+        <div class="card-list">
+            ${["Getting started", "Markdown", "Basic mathematics", "Interactivity", "PlutoUI.jl", "Plots.jl", "Tower of Hanoi", "JavaScript"].map(
+                (name) => html`<featured-card>
+                    <a class="banner" href=${"sample/" + encodeURIComponent(name) + ".jl"}>
+                        <img src="./thumbnail" alt="" />
+                    </a>
+                    <h3><a href=${"sample/" + encodeURIComponent(name) + ".jl"}>${name}</a></h3>
+                </featured-card>`
+            )}
+        </div>
     </div>
 `
 
@@ -137,7 +131,8 @@ export const Featured = ({ sources, direct_html_links }) => {
                             throw new Error(`Source ${url} is expired with valid_until ${valid_until}`)
                         }
 
-                        const data = await (await fetch(new Request(url, { integrity: integrity ?? undefined }))).json()
+                        if (new URL(url, location.href).origin !== location.origin) throw new Error("Expected a local manifest")
+                        const data = await (await fetch(url, { integrity: integrity ?? undefined, signal: request_signal() })).json()
 
                         if (data.format_version !== "2") {
                             throw new Error(`Invalid format version: ${data.format_version}`)
@@ -148,6 +143,10 @@ export const Featured = ({ sources, direct_html_links }) => {
                 )
 
                 return result.then(([data, id, url]) => {
+                    if (data.bundled) {
+                        set_waited_too_long(true)
+                        return
+                    }
                     set_source_data((old) => ({
                         ...old,
                         [id]: {

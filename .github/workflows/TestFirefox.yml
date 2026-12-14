@@ -27,6 +27,15 @@ jobs:
       # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
       - uses: actions/checkout@v7
 
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22.x"
+
+      - name: Bundle local browser assets before Pluto is precompiled
+        if: hashFiles('frontend-dist/index.html') == ''
+        working-directory: frontend-bundler
+        run: npm ci && npm run build
+
       # Makes thes `julia` command available
       - uses: julia-actions/setup-julia@v3
         with:

@@ -77,7 +77,7 @@ export const BinderButton = ({ offer_binder, start_binder, notebookfile, noteboo
                       <h2 style="margin-top: 3em;">${th("t_binder_help_text_title")}</h2>
                       <div style="padding: 0 2rem;">
                           <button onClick=${start_binder}>
-                              <img src="https://cdn.jsdelivr.net/gh/jupyterhub/binderhub@0.2.0/binderhub/static/logo.svg" height="30" alt="binder" />
+                              <img src="./thumbnail" height="30" alt="binder" />
                           </button>
                       </div>
                       <p style="opacity: .5; margin: 20px 10px;">${th("t_binder_help_text")}</p>
@@ -120,18 +120,18 @@ export const BinderButton = ({ offer_binder, start_binder, notebookfile, noteboo
                 <li>
                     <div class="command">${t("t_edit_or_run_run_pluto")}</div>
                     <p>${th("t_edit_or_run_run_pluto_description", { url: "https://plutojl.org/#install" })}</p>
-                    <img src="https://plutojl.org/assets/img/terminal%20run%20pluto.png" />
+                    <img src="./thumbnail" />
                 </li>
                 <li>
                     ${recommend_download
                         ? html`
                               <div class="command">${th("t_edit_or_run_open_the_notebook_file")}</div>
                               <p>${th("t_edit_or_run_open_the_notebook_file_description")}</p>
-                              <img src="https://plutojl.org/assets/img/open%20notebook%20path%20or%20url.png" />
+                              <img src="./thumbnail" />
                           `
                         : html`
                               <div class="command">${th("t_edit_or_run_paste_url_in_the_open_box")}</div>
-                              <img src="https://plutojl.org/assets/img/open%20notebook%20path%20or%20url.png" />
+                              <img src="./thumbnail" />
                           `}
                 </li>
             </ol>

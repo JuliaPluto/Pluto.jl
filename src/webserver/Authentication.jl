@@ -65,7 +65,7 @@ function auth_required(session::ServerSession, request::HTTP.Request)
     ext = splitext(path)[2]
     security = session.options.security
 
-    if path ∈ ("/ping", "/possible_binder_token_please") || ext ∈ (".ico", ".js", ".css", ".png", ".gif", ".svg", ".ico", ".woff2", ".woff", ".ttf", ".eot", ".otf", ".json", ".map")
+    if path == session.options.server.base_url * "ping" || path == "/possible_binder_token_please" || ext ∈ (".ico", ".js", ".css", ".png", ".gif", ".svg", ".ico", ".woff2", ".woff", ".ttf", ".eot", ".otf", ".json", ".map")
         false
     elseif path ∈ ("", "/")
         # / does not need security.require_secret_for_open_links, because this is how we handle the configuration where:

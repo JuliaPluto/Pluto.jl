@@ -1,6 +1,9 @@
+import { request_signal } from "./NetworkAccess.js"
+
 export const new_update_message = (client) =>
     fetch_pluto_releases()
         .then((releases) => {
+            if (!releases.length) return
             const local = client.version_info.pluto
             const latest = releases[releases.length - 1].tag_name
             console.log(`Pluto version ${local}`)
@@ -28,15 +31,6 @@ export const new_update_message = (client) =>
         })
 
 const fetch_pluto_releases = async () => {
-    let response = await fetch("https://api.github.com/repos/JuliaPluto/Pluto.jl/releases", {
-        method: "GET",
-        mode: "cors",
-        cache: "no-cache",
-        headers: {
-            "Content-Type": "application/json",
-        },
-        redirect: "follow",
-        referrerPolicy: "no-referrer",
-    })
+    const response = await fetch("./network/releases", { signal: request_signal() })
     return (await response.json()).reverse()
 }

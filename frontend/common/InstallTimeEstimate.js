@@ -1,8 +1,6 @@
 import { useEffect, useState } from "../imports/Preact.js"
+import { request_signal } from "./NetworkAccess.js"
 import _ from "../imports/lodash-es.js"
-
-const loading_times_url = `https://julia-loading-times-test.netlify.app/pkg_load_times.csv`
-const package_list_url = `https://julia-loading-times-test.netlify.app/top_packages_sorted_with_deps.txt`
 
 /** @typedef {{ install: Number, precompile: Number, load: Number }} LoadingTime */
 
@@ -21,11 +19,11 @@ export const get_data = () => {
     if (data_promise_ref.current != null) {
         return data_promise_ref.current
     } else {
-        const times_p = fetch(loading_times_url)
-            .then((res) => res.text())
+        const times_p = fetch("./network/timings", { signal: request_signal() })
+            .then((res) => (res.ok ? res.text() : ""))
             .then((text) => {
                 const lines = text.split("\n")
-                const header = lines[0]?.split(",")
+                if (!text) return new Map()
                 return new Map(
                     lines.slice(1).map((line) => {
                         let [pkg = "", ...times] = line.split(",")
@@ -35,19 +33,21 @@ export const get_data = () => {
                 )
             })
 
-        const packages_p = fetch(package_list_url)
-            .then((res) => res.text())
+        const packages_p = fetch("./network/packages", { signal: request_signal() })
+            .then((res) => (res.ok ? res.text() : ""))
             .then(
                 (text) =>
                     new Map(
-                        text.split("\n").map((line) => {
+                        text.split("\n").filter(Boolean).map((line) => {
                             let [pkg = "", ...deps] = line.split(",")
                             return [pkg, deps]
                         })
                     )
             )
 
-        data_promise_ref.current = Promise.all([times_p, packages_p]).then(([times, packages]) => ({ times, packages }))
+        data_promise_ref.current = Promise.all([times_p, packages_p])
+            .then(([times, packages]) => ({ times, packages }))
+            .catch(() => ({ times: new Map(), packages: new Map() }))
 
         return data_promise_ref.current
     }

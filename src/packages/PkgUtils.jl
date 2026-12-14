@@ -90,13 +90,21 @@ end
 
 """
 ```julia
-update_notebook_environment(notebook_path::String; backup::Bool=true, level::Pkg.UpgradeLevel=Pkg.UPLEVEL_MAJOR)
+update_notebook_environment(notebook_path::String; external_telemetry::Bool=false, backup::Bool=true, level::Pkg.UpgradeLevel=Pkg.UPLEVEL_MAJOR)
 ```
 
 Call `Pkg.update` in the package environment embedded in a notebook file, modifying the notebook file. A [`Pkg.UpgradeLevel`](@ref) can be passed to the `level` keyword argument. A backup file is created by default. 
+
+This operation creates its own session. Pass `external_telemetry=true` to allow
+package downloads for this call, independently of any running Pluto server.
 """
-function update_notebook_environment(path::String; kwargs...)
-    session = Pluto.ServerSession()
+function update_notebook_environment(path::String; external_telemetry::Bool=false, kwargs...)
+    options = Pluto.Configuration.from_flat_kwargs(; external_telemetry)
+    session = Pluto.ServerSession(; options)
+    # Reject before opening the file, with instructions for this standalone API.
+    Pluto.with_package_network(() -> nothing, session;
+        on_deny=() -> throw(Pluto.ExternalAccessDisabled("Updating packages",
+            "Pluto.update_notebook_environment(path; external_telemetry=true)")))
     notebook = load_notebook_nobackup(path)
     try
         Pluto.update_nbpkg(session, notebook; kwargs...)

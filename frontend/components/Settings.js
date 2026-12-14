@@ -6,6 +6,7 @@ import { useDialog } from "../common/useDialog.js"
 import { useEventListener } from "../common/useEventListener.js"
 import { t, th } from "../common/lang.js"
 import { LanguagePicker } from "./LanguagePicker.js"
+import { access_notice, external_access_disabled } from "../common/NetworkAccess.js"
 import { PlutoActionsContext } from "../common/PlutoContext.js"
 import { and, ctrl_or_cmd_name } from "../common/KeyboardShortcuts.js"
 
@@ -115,6 +116,7 @@ const _Settings = ({}) => {
                               >${t("t_settings_ai_features_learn_more")}</a
                           >`,
                       }),
+                      description_2: external_access_disabled(pluto_actions.get_session_options?.()) ? access_notice("AI syntax repair") : null,
                       component: make_checkbox("AI_EDITOR_FEATURES"),
                   },
               ]),

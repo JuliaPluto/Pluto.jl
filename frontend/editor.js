@@ -6,6 +6,7 @@ import { FetchProgress, read_Uint8Array_with_progress } from "./components/Fetch
 import { unpack } from "./common/MsgPack.js"
 import { RawHTMLContainer } from "./components/CellOutput.js"
 import { ProcessStatus } from "./common/ProcessStatus.js"
+import { network_help, request_signal } from "./common/NetworkAccess.js"
 import { parse_launch_params } from "./common/parse_launch_params.js"
 
 const url_params = new URLSearchParams(window.location.search)
@@ -45,7 +46,7 @@ const from_attribute = (element, name) => {
 const preamble_html_comes_from_url_params = url_params.has("preamble_html")
 
 const statefile_source_allowed = (source) => {
-    const u = new URL(source)
+    const u = new URL(source, window.location.href)
     return u.host === "featured.plutojl.org" || (u.host === "cdn.jsdelivr.net" && u.pathname.startsWith("/gh/JuliaPluto/featured"))
 }
 
@@ -120,7 +121,9 @@ const get_statefile =
         const r = await fetch(new Request(launch_params.statefile, { integrity: launch_params.statefile_integrity ?? undefined }), {
             // @ts-ignore
             priority: "high",
+            signal: request_signal(60000),
         })
+        if (!r.ok) throw new Error(`Notebook preview request failed (HTTP ${r.status})`)
         set_statefile_download_progress(0.2)
         const data = await read_Uint8Array_with_progress(r, (x) => set_statefile_download_progress(x * 0.8 + 0.2))
         const state = without_path_entries(unpack(data))
@@ -156,10 +159,8 @@ const EditorLoader = ({ launch_params, pluto_editor_element }) => {
                     set_error_banner(html`
                         <main style="font-family: system-ui, sans-serif;">
                             <h2>Failed to load notebook</h2>
-                            <p>The statefile failed to download. Original error message:</p>
-                            <pre style="overflow: auto;"><code>${e.toString()}</code></pre>
-                            <p>Launch parameters:</p>
-                            <pre style="overflow: auto;"><code>${JSON.stringify(launch_params, null, 2)}</code></pre>
+                            <p>Pluto could not load this preview. Check your connection and reopen the notebook from the welcome page.</p>
+                            ${launch_params.pluto_server_url === "." ? html`<p><a href="./">Welcome page</a> · ${network_help}</p>` : null}
                         </main>
                     `)
                 })

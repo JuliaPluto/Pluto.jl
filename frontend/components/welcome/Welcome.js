@@ -7,6 +7,7 @@ import { new_update_message } from "../../common/NewUpdateMessage.js"
 import { Open } from "./Open.js"
 import { Recent } from "./Recent.js"
 import { Featured } from "./Featured.js"
+import { external_access_disabled, network_help } from "../../common/NetworkAccess.js"
 import { get_environment } from "../../common/Environment.js"
 import default_featured_sources from "../../featured_sources.js"
 import { t, th } from "../../common/lang.js"
@@ -49,6 +50,7 @@ export const Welcome = ({ launch_params }) => {
     const [remote_notebooks, set_remote_notebooks] = useState(/** @type {Array<NotebookListEntry>} */ ([]))
 
     const [connected, set_connected] = useState(false)
+    const [local_only, set_local_only] = useState(false)
     const [extended_components, set_extended_components] = useState({
         show_samples: true,
         CustomPicker: null,
@@ -75,6 +77,7 @@ export const Welcome = ({ launch_params }) => {
         })
         client_promise.then(async (client) => {
             Object.assign(client_ref.current, client)
+            set_local_only(external_access_disabled(client.session_options))
             set_connected(true)
 
             try {
@@ -182,6 +185,9 @@ export const Welcome = ({ launch_params }) => {
         </section>
         <section id="featured" dir="ltr">
             <div>
+                ${local_only && !launch_params.featured_sources && !launch_params.featured_source_url
+                    ? html`<p>Showing bundled examples because <code>external_telemetry=false</code>. ${network_help}</p>`
+                    : null}
                 <${Featured} sources=${featured_sources} direct_html_links=${launch_params.featured_direct_html_links} />
             </div>
         </section>

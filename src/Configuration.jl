@@ -66,7 +66,8 @@ The HTTP server options. See [`SecurityOptions`](@ref) for additional settings.
 
 # Keyword arguments
 
-- `host::String = "$HOST_DEFAULT"` Set to `"127.0.0.1"` (default) to run on *localhost*, which makes the server available to your computer and the local network (LAN). Set to `"0.0.0.0"` to make the server available to the entire network (internet).
+- `host::String = "$HOST_DEFAULT"` Bind to a loopback address only.
+- `external_telemetry::Bool = false` Allow Pluto-managed external requests for this session, including package downloads and usage counters. [Network access](https://plutojl.org/en/docs/launch-pluto/#external-telemetry)
 - `port::Union{Nothing,Integer} = $PORT_DEFAULT` When specified, this port will be used for the server.
 - `port_hint::Integer = $PORT_HINT_DEFAULT` If the other setting `port` is not specified, then this setting (`port_hint`) will be used as the starting point in finding an available port to run the server on. 
 - `launch_browser::Bool = $LAUNCH_BROWSER_DEFAULT`
@@ -90,6 +91,7 @@ The HTTP server options. See [`SecurityOptions`](@ref) for additional settings.
     root_url::Union{Nothing,String} = ROOT_URL_DEFAULT
     base_url::String = BASE_URL_DEFAULT
     host::String = HOST_DEFAULT
+    external_telemetry::Bool = false
     port::Union{Nothing,Integer} = PORT_DEFAULT
     port_hint::Integer = PORT_HINT_DEFAULT
     launch_browser::Bool = LAUNCH_BROWSER_DEFAULT
@@ -286,6 +288,7 @@ function from_flat_kwargs(;
         root_url::Union{Nothing,String} = ROOT_URL_DEFAULT,
         base_url::String = BASE_URL_DEFAULT,
         host::String = HOST_DEFAULT,
+        external_telemetry::Bool = false,
         port::Union{Nothing,Integer} = PORT_DEFAULT,
         port_hint::Integer = PORT_HINT_DEFAULT,
         launch_browser::Bool = LAUNCH_BROWSER_DEFAULT,
@@ -336,6 +339,7 @@ function from_flat_kwargs(;
         root_url,
         base_url,
         host,
+        external_telemetry,
         port,
         port_hint,
         launch_browser,

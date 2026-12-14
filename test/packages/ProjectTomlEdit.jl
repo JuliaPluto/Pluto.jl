@@ -8,7 +8,7 @@ without_pluto_version(s) = replace(s, r"# v.*" => "")
 
 @testset "Project.toml editing" begin
     Pkg.Registry.add(pluto_test_registry_spec)
-    🍭 = ServerSession()
+    🍭 = online_session()
     notebook = Notebook([
         Cell("1 + 1"),
         Cell("2 + 2"),

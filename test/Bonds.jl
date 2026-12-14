@@ -5,7 +5,7 @@ import Malt
 
 @testset "Bonds" begin
 
-    🍭 = ServerSession()
+    🍭 = online_session()
     🍭.options.evaluation.workspace_use_distributed = false
     
     @testset "Don't write to file" begin
@@ -375,7 +375,7 @@ import Malt
     end
 
     @testset "Dependent Bound Variables" begin
-        🍭 = ServerSession()
+        🍭 = online_session()
         🍭.options.evaluation.workspace_use_distributed = true
         notebook = Notebook([
             Cell(raw"""@bind x HTML("<input type=range min=1 max=10>")"""),
