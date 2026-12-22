@@ -24,12 +24,19 @@ end
 const frontend_dist_exists = FRONTEND_DIR !== FRONTEND_DIST_DIR
 const SAMPLE_DIR = @path(joinpath(ROOT_DIR, "sample"))
 const RUNNER_DIR = @path(joinpath(ROOT_DIR, "src", "runner"))
+"Like `joinpath`, but throw an `ArgumentError` if the result is outside of `root`."
+function joinpathsafe(root, xs...)
+    result = normpath(joinpath(root, xs...))
+    # `joinpath(_, "")` adds a trailing separator, so that `sample` does not contain `sample-other`.
+    startswith(joinpath(result, ""), normpath(joinpath(root, ""))) || throw(ArgumentError("Path is outside of $(root)"))
+    result
+end
 function project_relative_path(root, xs...)
-    root == joinpath("src", "runner") ? joinpath(RUNNER_DIR, xs...) :
-    root == "frontend-dist" && frontend_dist_exists ? joinpath(FRONTEND_DIST_DIR, xs...) :
-    root == "frontend" ? joinpath(FRONTEND_DIR, xs...) :
-    root == "sample" ? joinpath(SAMPLE_DIR, xs...) :
-        normpath(joinpath(pkgdir(Pluto), root, xs...))
+    root == joinpath("src", "runner") ? joinpathsafe(RUNNER_DIR, xs...) :
+    root == "frontend-dist" && frontend_dist_exists ? joinpathsafe(FRONTEND_DIST_DIR, xs...) :
+    root == "frontend" ? joinpathsafe(FRONTEND_DIR, xs...) :
+    root == "sample" ? joinpathsafe(SAMPLE_DIR, xs...) :
+        joinpathsafe(joinpath(pkgdir(Pluto), root), xs...)
 end
 
 import Pkg

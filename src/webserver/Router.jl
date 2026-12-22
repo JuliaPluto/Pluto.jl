@@ -131,9 +131,19 @@ function http_router_for(session::ServerSession)
 
     
     function serve_sample(request::HTTP.Request)
+        # `auth_required` makes every URL with a static asset extension public, but this route runs code.
+        if (security.require_secret_for_access || security.require_secret_for_open_links) && !is_authenticated(session, request)
+            return error_response(403, "Not yet authenticated", "Open the link that was printed in the terminal where you launched Pluto.")
+        end
         uri = HTTP.URI(request.target)
-        sample_filename = split(HTTP.unescapeuri(uri.path), "sample/")[2]
-        sample_path = project_relative_path("sample", sample_filename)
+        sample_filename = HTTP.unescapeuri(last(split(uri.path, '/')))
+        sample_path = try
+            project_relative_path("sample", sample_filename)
+        catch e
+            e isa ArgumentError || rethrow()
+            return default_404_response(request)
+        end
+        isfile(sample_path) || return default_404_response(request)
         
         try_launch_notebook_response(
             SessionActions.open, sample_path; 

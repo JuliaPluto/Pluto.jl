@@ -56,6 +56,17 @@ end
     ["--compile=min", "--startup-file=no", "--history-file=no"]
 end
 
+@testset "project_relative_path" begin
+    sample_dir = Pluto.project_relative_path("sample")
+    @test isdir(sample_dir)
+    @test isfile(Pluto.project_relative_path("sample", "Basic.jl"))
+    @test_throws ArgumentError Pluto.project_relative_path("sample", joinpath("..", "Project.toml"))
+    @test_throws ArgumentError Pluto.project_relative_path("sample", joinpath("..", "sample-other", "x.jl"))
+    @test_throws ArgumentError Pluto.project_relative_path("sample", tempname())
+    @test_throws ArgumentError Pluto.project_relative_path("frontend", joinpath("..", "Project.toml"))
+    @test_throws ArgumentError Pluto.project_relative_path("frontend-dist", joinpath("..", "Project.toml"))
+end
+
 @testset "Authentication" begin
     basic_nb_path = Pluto.project_relative_path("sample", "Basic.jl")
 
@@ -152,6 +163,33 @@ end
         @test !shares_secret(r)
     end
 
+    # A notebook outside of the sample folder, with a static asset extension.
+    outside_nb_path = tempname() * ".json"
+    Pluto.readwrite(basic_nb_path, outside_nb_path)
+    outside_nb_relative = relpath(outside_nb_path, Pluto.project_relative_path("sample"))
+
+    sample_escape_routes = [
+        ("sample/$(URIs.escapeuri(outside_nb_relative))", "GET"),
+        ("sample/$(URIs.escapeuri(outside_nb_relative))", "POST"),
+        ("sample/$(URIs.escapeuri(outside_nb_path))", "GET"),
+        ("sample/Basic.jlsample%2Fx.json", "GET"),
+        ("sample/x.json", "GET"),
+    ]
+
+    @testset "sample with asset extension w/o auth $suffix $method" for (suffix, method) in sample_escape_routes
+        r = request(local_url(suffix), method)
+        @test r.status == 403
+        @test !shares_secret(r)
+    end
+
+    # HTTP.jl 2 decodes the path before matching a route, HTTP.jl 1 does not.
+    @test request(local_url("s%61mple/$(URIs.escapeuri(outside_nb_relative))"), "GET").status ∈ (403, 404)
+
+    @testset "sample outside of the sample folder w/ auth $suffix $method" for (suffix, method) in sample_escape_routes
+        r = request(local_url(suffix) |> withsecret, method)
+        @test r.status == 404
+    end
+
     # no notebooks were opened
     @test length(🍭.notebooks) == 1
     
@@ -165,7 +203,7 @@ end
         🍭.options.security.require_secret_for_access = false
         
         # Effectful paths should not work without a secret.
-        @testset "simple & effect w/o auth 1 $suffix $method" for (suffix, method) in effect_routes
+        @testset "simple & effect w/o auth 1 $suffix $method" for (suffix, method) in effect_routes ∪ sample_escape_routes
             url = local_url(suffix)
             r = request(url, method; cookies=true, cookiejar=jar)
             @test r.status == 403
