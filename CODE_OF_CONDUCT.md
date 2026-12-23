@@ -40,6 +40,7 @@ Examples of unacceptable behavior include:
 
 Our community is built on human connection. AI generated content can be useful
 in our progress, but it should not interfere with human to human communication.
+We don't want the comments to become bots talking to each other.
 
 Specifically, we require:
 * If you use AI generated content in communication (like comments, descriptions,
@@ -47,6 +48,10 @@ Specifically, we require:
   attempt to hide AI usage.
 * If a large part of a code contribution is AI generated, this needs to be clear.
 
+Any PR for a problem you personally have is welcome. We want to know about your
+situation, and genuinely help.
+AI generated contributions for issues that you haven't faced at all are discouraged,
+but, in any case, please raise the discussion with us first.
 ## Enforcement Responsibilities
 
 Community leaders are responsible for clarifying and enforcing our standards of

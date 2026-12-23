@@ -40,7 +40,6 @@ import {
     cssLanguage,
     setDiagnostics,
     moveLineUp,
-    Facet,
     StateField,
 } from "../imports/CodemirrorPlutoSetup.js"
 
@@ -62,9 +61,6 @@ import { assert_not_null, timeout_promise } from "../common/PlutoConnection.js"
 import { LastFocusWasForcedEffect, tab_help_plugin } from "./CellInput/tab_help_plugin.js"
 import { useEventListener } from "../common/useEventListener.js"
 import { moveLineDown } from "../imports/CodemirrorPlutoSetup.js"
-import { open_pluto_popup } from "../common/open_pluto_popup.js"
-import { AIContext } from "./AIContext.js"
-import { AiSuggestionPlugin } from "./CellInput/ai_suggestion.js"
 import { detect_indent_unit } from "./CellInput/detect_indent_unit.js"
 import { t } from "../common/lang.js"
 import { get_settings } from "./Settings.js"
@@ -205,11 +201,6 @@ let useCompartment = (/** @type {import("../imports/Preact.js").Ref<EditorView?>
     return initial_value.current
 }
 
-export const LastRemoteCodeSetTimeFacet = Facet.define({
-    combine: (values) => values[0],
-    compare: _.isEqual,
-})
-
 // Per-cell detected indent unit ("\t" or "    "). Re-detected on every doc change.
 const indentUnitField = StateField.define({
     create: (state) => detect_indent_unit(state.doc, get_settings().CM_INDENT_UNIT === "tab" ? "\t" : "    "),
@@ -282,10 +273,6 @@ export const CellInput = ({
     let highlighted_line_compartment = useCompartment(newcm_ref, HighlightLineFacet.of(cm_highlighted_line))
     let highlighted_range_compartment = useCompartment(newcm_ref, HighlightRangeFacet.of(cm_highlighted_range))
     let editable_compartment = useCompartment(newcm_ref, EditorState.readOnly.of(disable_input))
-    let last_remote_code_set_time_compartment = useCompartment(
-        newcm_ref,
-        useMemo(() => LastRemoteCodeSetTimeFacet.of(Date.now()), [remote_code])
-    )
 
     let on_change_compartment = useCompartment(
         newcm_ref,
@@ -594,7 +581,6 @@ export const CellInput = ({
                     highlighted_range_compartment,
                     global_definitions_compartment,
                     editable_compartment,
-                    last_remote_code_set_time_compartment,
                     highlightLinePlugin(),
                     highlightRangePlugin(),
 
@@ -690,7 +676,6 @@ export const CellInput = ({
                               julia(),
                           ]),
                     go_to_definition_plugin,
-                    AiSuggestionPlugin(),
                     pluto_autocomplete({
                         request_autocomplete: async ({ query, query_full }) => {
                             let response = await timeout_promise(
@@ -989,17 +974,6 @@ const InputContextMenu = ({
             })
     }
 
-    const ask_ai = () => {
-        open_pluto_popup({
-            type: "info",
-            big: true,
-            css_class: "ai-context",
-            should_focus: true,
-            // source_element: button_ref.current,
-            body: html`<${AIContext} cell_id=${cell_id} current_code=${get_current_code()} />`,
-        })
-    }
-
     useEventListener(
         window,
         "keydown",
@@ -1085,16 +1059,6 @@ const InputContextMenu = ({
                           onClick=${toggle_skip_as_script}
                           setOpen=${setOpen}
                       />
-
-                      ${get_settings().AI_EDITOR_FEATURES && pluto_actions.get_session_options?.()?.server?.enable_ai_editor_features !== false
-                          ? html`<${InputContextMenuItem}
-                                tag="ask_ai"
-                                contents=${t("t_ask_ai_action")}
-                                title=${t("t_ask_ai_action_description")}
-                                onClick=${ask_ai}
-                                setOpen=${setOpen}
-                            />`
-                          : null}
                   </ul>`
                 : html``}
         </div>
