@@ -15,6 +15,7 @@ import {
     eventof,
 } from "../common/Bond.js"
 import { cl } from "../common/ClassTable.js"
+import { keep_scrollers_focusable } from "../common/ScrollableFocus.js"
 
 import { observablehq_for_cells } from "../common/SetupCellEnvironment.js"
 import { PlutoBondsContext, PlutoActionsContext, PlutoJSInitializingContext } from "../common/PlutoContext.js"
@@ -76,10 +77,12 @@ export class CellOutput extends Component {
 
     componentDidMount() {
         this.resize_observer.observe(this.base)
+        this.stop_keeping_scrollers_focusable = keep_scrollers_focusable(this.base)
     }
 
     componentWillUnmount() {
         this.resize_observer.unobserve(this.base)
+        this.stop_keeping_scrollers_focusable?.()
     }
 
     render() {

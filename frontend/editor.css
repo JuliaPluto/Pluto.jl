@@ -1637,6 +1637,12 @@ pluto-output:focus {
     outline: none;
 }
 
+pluto-output[data-pluto-scrollable]:focus-visible,
+pluto-output [data-pluto-scrollable]:focus-visible {
+    outline: auto;
+    outline-offset: -2px;
+}
+
 pluto-output:not(.rich_output) {
     display: flex;
     flex-wrap: wrap;
