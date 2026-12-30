@@ -3,6 +3,8 @@ import UUIDs
 import Pluto: PlutoRunner, Notebook, WorkspaceManager, Cell, ServerSession, ClientSession, update_run!
 using Pluto.WorkspaceManager: poll
 
+include("PlutoCellLogger.jl")
+
 @testset "Logging" begin
     🍭 = ServerSession()
     🍭.options.evaluation.workspace_use_distributed = true

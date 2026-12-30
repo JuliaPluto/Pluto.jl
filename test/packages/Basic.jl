@@ -699,9 +699,6 @@ import TOML
             # Now actually run the import.
             setcode!(notebook.cells[1], """begin
             ENV["JULIA_DEBUG"] = "loading"
-            
-            PlutoRunner.Logging.shouldlog(logger::PlutoRunner.PlutoCellLogger, level, _module, _...) = true # https://github.com/fonsp/Pluto.jl/issues/2487
-            
             import PlutoPkgTestA
             end""")
             update_save_run!(🍭, notebook, notebook.cells[1])

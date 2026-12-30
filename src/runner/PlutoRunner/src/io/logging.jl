@@ -44,11 +44,12 @@ function get_cell_logger(notebook_id, cell_id)
     logger
 end
 
-function Logging.shouldlog(logger::PlutoCellLogger, level, _module, _...)
+function Logging.shouldlog(logger::PlutoCellLogger, level, _module, group, _...)
     # Accept logs
     # - Only if the logger is the latest for this cell using the increasing workspace_count tied to each logger
     # - From the user's workspace module
     # - Info level and above for other modules
+    # - Debug messages from groups or modules selected by JULIA_DEBUG
     # - LogLevel(-1) because that's what ProgressLogging.jl uses for its messages
     current_logger = pluto_cell_loggers[logger.cell_id]
     if current_logger.workspace_count > logger.workspace_count
@@ -59,7 +60,8 @@ function Logging.shouldlog(logger::PlutoCellLogger, level, _module, _...)
     (_module isa Module && is_pluto_workspace(_module)) ||
         level >= Logging.Info ||
         level == progress_log_level ||
-        level == stdout_log_level
+        level == stdout_log_level ||
+        (level == Logging.Debug && Base.CoreLogging.env_override_minlevel(group, _module))
 end
 
 const BuiltinInts = @static isdefined(Core, :BuiltinInts) ? Core.BuiltinInts : Union{Bool, Int32, Int64, UInt32, UInt64, UInt8, Int128, Int16, Int8, UInt128, UInt16}
